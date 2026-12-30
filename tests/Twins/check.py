@@ -121,6 +121,7 @@ class Library:
     def take(self, text):
         data = c.string_at(text.data, text.len) if text.data else None
         assert getattr(self.native, self.prefix + "_buffer_free")(c.byref(text), None) == OK
+        assert not text.data and text.len == 0
         self.succeeded.add("buffer_free")
         return data
 
@@ -215,6 +216,13 @@ def refusals(library):
     stale = library.new("cancel_new")
     library.close(stale)
     for name, parameters in library.functions.items():
+        if name == "buffer_free":
+            # This writable argument owns its input. Never fill it with the output sentinel.
+            assert library.call(name, None)[0] == INVALID_ARGUMENT
+            empty = Text()
+            assert library.call(name, c.byref(empty))[0] == OK
+            assert not empty.data and empty.len == 0
+            continue
         inputs = parameters[:-1]
         if name in WAITING and not inputs:
             continue

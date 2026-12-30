@@ -1,0 +1,125 @@
+﻿using System.Reflection;
+using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
+
+namespace Rowles.NativeABI.Tests;
+
+public sealed class NamingTests
+{
+    private const string Seasons = """
+        [assembly: NativeProject(typeof(Api), "test_api")]
+        namespace A { public enum Season { Summer = 1 } }
+        namespace B.Common { public enum Season { Spring = 2 } }
+        namespace C.Common { public enum Season { Autumn = 3 } }
+        """;
+
+    /// <summary>Each argument must reach the method as the constant of its own enum, whatever the order.</summary>
+    [Theory]
+    [InlineData("A.Season", "B.Common.Season", "C.Common.Season")]
+    [InlineData("C.Common.Season", "B.Common.Season", "A.Season")]
+    [InlineData("B.Common.Season", "C.Common.Season", "A.Season")]
+    [InlineData("C.Common.Season", "A.Season", "B.Common.Season")]
+    public void EnumsWithOneNameKeepTheirOwnValues(string first, string second, string third)
+    {
+        var library = Generate(Seasons + $$"""
+            public static class Api { public static int Join({{first}} a, {{second}} b, {{third}} c) => (int)a * 100 + (int)b * 10 + (int)c; }
+            internal static unsafe class Probe {
+                public static string Run(int a, int b, int c) {
+                    int joined = -1;
+                    delegate* unmanaged[Cdecl]<int, int, int, int*, nint*, int> call = &Rowles.NativeABI.Runtime.NativeExports.test_api_join;
+                    return call(a, b, c, &joined, null) + " " + joined;
+                }
+            }
+            """);
+        var values = new Dictionary<string, int> { ["A.Season"] = 1, ["B.Common.Season"] = 2, ["C.Common.Season"] = 3 };
+        int a = values[first], b = values[second], c = values[third];
+        var run = Load(library).GetType("Probe")!.GetMethod("Run")!;
+        Assert.Equal($"0 {a}{b}{c}", run.Invoke(null, [a, b, c]));
+        Assert.Equal("1 -1", run.Invoke(null, [b, a, c]));
+        foreach (string constant in new[] { "_SUMMER ", "_SPRING ", "_AUTUMN " })
+            Assert.Contains(constant, library.Header);
+    }
+
+    [Fact]
+    public void EnumsWithOneNameWorkInArraysCallbacksAndResults()
+    {
+        var library = Generate(Seasons + """
+            public static class Api {
+                public static A.Season[] All(B.Common.Season[] springs) => [A.Season.Summer];
+                public static C.Common.Season? Next() => C.Common.Season.Autumn;
+                public static void Visit([NativeSynchronous] Action<C.Common.Season, B.Common.Season> visit) => visit(C.Common.Season.Autumn, B.Common.Season.Spring);
+            }
+            """);
+        var enums = library.Lock.Split('\n').Where(line => line.Contains("Season\tenum ", StringComparison.Ordinal)).Select(line => line.Split('\t')).ToArray();
+        Assert.Equal(["enum int32_t AUTUMN=3", "enum int32_t SPRING=2", "enum int32_t SUMMER=1"], enums.Select(row => row[2]).Order(StringComparer.Ordinal));
+        Assert.Equal(3, enums.Select(row => row[0]).Distinct().Count());
+        foreach (string[] row in enums)
+            Assert.Contains($"To_{row[0]}(global::{row[1][2..]} value)", library.Source);
+    }
+
+    /// <summary>A new enum that comes first must not take the name of one that programs already use.</summary>
+    [Fact]
+    public void LockedEnumsKeepTheirNames()
+    {
+        const string before = "public static class Api { public static int Read(C.Common.Season season) => (int)season; }";
+        var first = Generate(Seasons + before);
+        Assert.Contains("test_api_read(test_season season", first.Header);
+        string after = Seasons + before.Replace("public static int Read", "public static int First(A.Season season, B.Common.Season other) => 0; public static int Read");
+        var second = Generate(after, first.Lock);
+        Assert.Contains("test_api_read(test_season season", second.Header);
+        Assert.Contains("test_api_first(test_a_season season, test_common_season other", second.Header);
+        Assert.Equal(second.Lock, Generate(after, second.Lock).Lock);
+    }
+
+    [Fact]
+    public void AnEnumWithoutAFreeNameIsReported()
+    {
+        const string api = """
+            namespace A { public enum Season { Summer } }
+            public enum Season { Spring }
+            public static class Api {
+                [NativeExport("test_a")] public static void One(A.Season season) {}
+                [NativeExport("test_b")] public static void Two(Season season) {}
+            }
+            """;
+        var failed = Generate(api, expected: "NABI001");
+        Assert.Contains(failed.Diagnostics, d => d.GetMessage() == "'test_b' cannot be exported: another type has the C name of the enum Season");
+    }
+
+    /// <summary>A method that is left out must not leave the types of its first parameters behind.</summary>
+    [Fact]
+    public void AMethodThatIsLeftOutChangesNothing()
+    {
+        const string api = """
+            [assembly: NativeProjectAssembly(typeof(Garden))]
+            namespace Other { public enum Colour { Blue } }
+            public enum Colour { Red }
+            public class Rake { }
+            public class Garden { MORE public int Beds(Other.Colour colour) => 4; }
+            """;
+        var without = Generate(api.Replace("MORE", ""));
+        var with = Generate(api.Replace("MORE", "public int Area(Colour colour, Rake rake, Guid id, decimal size) => 0;"));
+        Assert.Equal(without.Header, with.Header);
+        Assert.Equal(without.Lock, with.Lock);
+    }
+
+    [Fact]
+    public void EveryMemberThatIsLeftOutHasAReason()
+    {
+        const string api = """
+            [assembly: NativeProjectAssembly(typeof(One.Park))]
+            namespace One { public class Park { public void Feed(int count) {} public void Feed(short count) {} public void feed(int count) {} public void FEED(int count) {} public void _feed(int count) {} } }
+            namespace Two.One { public class Park { public int Beds => 1; } }
+            namespace Three.One { public class Park { public int Beds => 1; } }
+            """;
+        var library = Generate(api);
+        // The third type takes a longer name instead of going missing.
+        Assert.Contains("test_one_park_get_beds(", library.Header);
+        Assert.Contains("test_two_one_park_get_beds(", library.Header);
+        string skipped = Text(library, "Skipped");
+        int exported = library.Lock.Split('\n').Count(line => line.Contains("\tglobal::", StringComparison.Ordinal));
+        int omitted = skipped.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+        Assert.Contains($"projected {exported} of {exported + omitted} members", Text(library, "Report"));
+        Assert.Equal(1, omitted);
+        Assert.All(skipped.Split('\n', StringSplitOptions.RemoveEmptyEntries), line => Assert.Contains("\tname clash with test_park_feed", line));
+    }
+}

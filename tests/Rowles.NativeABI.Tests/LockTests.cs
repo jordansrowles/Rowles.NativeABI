@@ -2,30 +2,12 @@
 using Rowles.NativeABI.Tool.Review;
 using System.Reflection;
 using Rowles.NativeABI.Tests.Infrastructure;
+using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
 
 namespace Rowles.NativeABI.Tests;
 
-public sealed partial class GeneratorTests
+public sealed class LockTests
 {
-    private const string Api = """
-        [assembly: NativeContract("test_time", Meaning = "seconds")]
-        [assembly: NativeContract("test_alias", Owns = false)]
-        [assembly: NativeStatusMap(typeof(TimeoutException), 100, "late")]
-        [NativeHandle("test_ticket")] internal class Ticket : IDisposable { public void Dispose() {} }
-        public enum Diet { Plants, Meat, Both }
-        [Flags] public enum Traits { Flies = 1, Swims = 2 }
-        [NativeStruct("test_point")] internal struct Point { public int X; public int Y; }
-        [NativeStruct("test_stats", Sized = true)] internal struct Stats { public uint StructSize; public int Count; public long Food; }
-        internal static class Calls {
-            [NativeExport("test_time")] public static int Duration(int portions = 3) => portions * 60;
-            [NativeExport("test_alias")] public static Ticket Alias(Ticket item) => item;
-            [NativeExport("test_read")] public static void Read(ref int amount) { amount = 1; }
-            [NativeExport("test_feed")] public static int Feed(Diet diet, Traits traits, string? name) => diet == Diet.Both ? 1 : 0;
-        }
-        """;
-
-    private static readonly Lazy<GeneratedLibrary> Original = new(() => Generate(Api));
-
     [Theory]
     [InlineData("test_read", "test_other", "NABI003")]
     [InlineData("ref int", "ref long", "NABI004")]
@@ -63,7 +45,7 @@ public sealed partial class GeneratorTests
 
     [Fact]
     public void RenamingEnumTypedefFails() =>
-        Generate(Api, Original.Value.Lock.Replace("test_diet\t", "test_food\t"), "NABI008");
+        Generate(Api, Original.Value.Lock.Replace("test_diet\t", "test_food\t"), "NABI004");
 
     [Theory]
     [InlineData("Plants, Meat", "Plants, Fish, Meat", "NABI009")]
@@ -75,14 +57,6 @@ public sealed partial class GeneratorTests
     {
         var output = Generate(Api.Replace(before, after), Original.Value.Lock);
         Assert.Contains(output.Diagnostics, d => d.Id == warning);
-    }
-
-    private static Assembly Load(GeneratedLibrary output)
-    {
-        using var stream = new MemoryStream();
-        var result = output.Compilation.Emit(stream);
-        Assert.True(result.Success, string.Join("\n", result.Diagnostics));
-        return Assembly.Load(stream.ToArray());
     }
 
     [Fact]

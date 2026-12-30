@@ -90,6 +90,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         var handles = new Dictionary<ITypeSymbol, string>(SymbolEqualityComparer.Default);
         var structs = new Dictionary<ITypeSymbol, (string, bool)>(SymbolEqualityComparer.Default);
         var projected = new List<(INamedTypeSymbol Type, string Name, ImmutableHashSet<string> Members)>();
+        var unnamed = new List<INamedTypeSymbol>();
         // From inside a library, a whole-assembly projection also sees the types and functions that only exist for C.
         bool Marked(ISymbol symbol, params string[] names) => symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass?.ContainingAssembly, compilation.Assembly)
             && names.Any(name => a.AttributeClass.ToDisplayString() == "Rowles.NativeABI.Attributes." + name));
@@ -135,7 +136,11 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                     if (typeof(Attribute).Name == type.BaseType?.Name || IsObsolete(type) || !CanBeArgument(type)) continue;
                     var name = library + "_" + TypeMapper.Snake(TypeMapper.Plain(type, strip));
                     if (frozen) name = selection.Handle(type) ?? name;
-                    if (!used.Add(name)) { name = library + "_" + TypeMapper.Snake(type.ContainingNamespace.Name) + "_" + TypeMapper.Snake(TypeMapper.Nested(type)); if (!used.Add(name)) continue; }
+                    if (!used.Add(name))
+                    {
+                        name = TypeMapper.Names(library + "_", type, TypeMapper.Nested(type)).Skip(1).FirstOrDefault(used.Add);
+                        if (name == null) { unnamed.Add(type); continue; }
+                    }
                     handles[type] = name;
                     projected.Add((type, name, null));
                 }
@@ -170,9 +175,6 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         }
 
         var mapper = new TypeMapper(library, handles, structs) { RequireOwnership = !undecided, Strip = strip, Documentation = documentation };
-        if (frozen)
-            foreach (var entry in approved.Values.Where(e => e.Kind == "enum"))
-                mapper.PinnedEnums[entry.Identity] = entry.Symbol;
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Where(a => !TypeMapper.IsFramework(a)).Concat(new[] { compilation.Assembly }))
             foreach (var type in AllTypes(assembly.GlobalNamespace, publicOnly: false).Where(TypeMapper.Disposes))
             {
@@ -203,7 +205,12 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 context.ReportDiagnostic(Diagnostic.Create(Unsupported, null, "native-abi.lock", "invalid or duplicate entry"));
             else lockByIdentity.Add(parts[1], (parts[0], parts[2]));
         }
+        foreach (var pair in lockByIdentity.Where(row => row.Key.StartsWith("T:", StringComparison.Ordinal)))
+            mapper.PinnedEnums[pair.Key] = pair.Value.Symbol;
         var taken = new HashSet<string>(lockByIdentity.Values.Select(v => v.Symbol).Concat(written.Select(w => w.Symbol)), StringComparer.Ordinal);
+
+        mapper.Reserved.UnionWith(taken);
+        bool Taken(string name) => taken.Contains(name) || mapper.IsTypeName(name);
 
         var metadata = new List<Export>();
         var common = compilation.GetTypeByMetadataName("Rowles.NativeABI.Runtime.NativeCommon");
@@ -244,6 +251,11 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             if (reason != null) context.ReportDiagnostic(Diagnostic.Create(Unsupported, method.Locations.FirstOrDefault(), symbol, reason));
         }
 
+        foreach (var type in unnamed)
+        {
+            skippedMembers.Append(TypeMapper.Cs(type) + "\tname clash with other types\n");
+            Count(skipped, "name clash");
+        }
         // Name every candidate first: locked names win, then the shortest overload takes the plain name.
         foreach (var (type, prefix, only) in projected)
         {
@@ -285,10 +297,11 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                             var twins = group.OfType<IMethodSymbol>().Where(o => o.Parameters.Select(x => x.Name).SequenceEqual(accessor.Parameters.Select(x => x.Name))).ToList();
                             if (member is IMethodSymbol && twins.Count > 1)
                                 symbol = plain + string.Concat(accessor.Parameters.Where((x, i) => twins.Any(o => !SymbolEqualityComparer.Default.Equals(o.Parameters[i].Type, x.Type))).Select(x => "_" + TypeName(x.Type)));
-                            if (taken.Contains(symbol)) symbol = plain + (accessor.Parameters.Length == 0 ? "_default" : "_with_") + string.Join("_", accessor.Parameters.Select(p => TypeMapper.Snake(p.Name)));
-                            if (taken.Contains(symbol)) symbol = plain + "_from_" + string.Join("_", accessor.Parameters.Select(p => TypeMapper.Snake(p.Type.Name.Length == 0 ? "array" : p.Type.Name)));
-                            if (taken.Contains(symbol))
+                            if (Taken(symbol)) symbol = plain + (accessor.Parameters.Length == 0 ? "_default" : "_with_") + string.Join("_", accessor.Parameters.Select(p => TypeMapper.Snake(p.Name)));
+                            if (Taken(symbol)) symbol = plain + "_from_" + string.Join("_", accessor.Parameters.Select(p => TypeMapper.Snake(p.Type.Name.Length == 0 ? "array" : p.Type.Name)));
+                            if (Taken(symbol))
                             {
+                                skippedMembers.Append(identity + "\tname clash with " + symbol + "\n");
                                 if (only != null) context.ReportDiagnostic(Diagnostic.Create(Duplicate, null, symbol));
                                 Count(skipped, "name clash");
                                 continue;
@@ -363,7 +376,6 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         {
             mapper.TryPlain(pair.Value.EnumUnderlyingType, out var c, out var cs);
             void Report(DiagnosticDescriptor rule, params object[] arguments) => context.ReportDiagnostic(Diagnostic.Create(rule, null, arguments));
-            if (lockByIdentity.TryGetValue(pair.Value.GetDocumentationCommentId(), out var old) && old.Symbol != pair.Key) Report(TypeBroken, old.Symbol, "its C name is now " + pair.Key);
             var extra = pair.Key == library + "_status" ? statuses.Where(x => x.Name != null).Select(x => (x.Name, (decimal)x.Status)) : Enumerable.Empty<(string, decimal)>();
             var contract = EnumContract.Create(pair.Key, pair.Value, c, cs, extra, Locked(pair.Value.GetDocumentationCommentId()), w => Report(TypeBroken, pair.Key, w), w => Report(TypeGrew, pair.Key, w), () => Report(Renumbered, pair.Key));
             if (pair.Key == library + "_status" && contract.Translated) Report(TypeBroken, pair.Key, "status numbers must stay fixed");

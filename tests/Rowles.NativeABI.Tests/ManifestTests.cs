@@ -2,32 +2,12 @@
 using Rowles.NativeABI.Tests.Infrastructure;
 using Rowles.NativeABI.Tool;
 using Rowles.NativeABI.Tool.Review;
+using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
 
 namespace Rowles.NativeABI.Tests;
 
-public sealed partial class GeneratorTests
+public sealed class ManifestTests
 {
-    private const string Surface = """
-        [assembly: NativeProject(typeof(Park), "test_park", ClosedBy = "test_close")]
-        public class Park {
-            public int Count(int days) => days;
-            public string Name => "Richmond";
-        }
-        public static class Operations {
-            [NativeExport("test_close")] public static void Close(Park park) {}
-            [NativeExport("test_time")] public static int Seconds(int minutes) => minutes * 60;
-        }
-        """;
-
-    private static string Candidate(GeneratedLibrary library, params string[] symbols)
-    {
-        var text = library.Compilation.GetTypeByMetadataName("Rowles.NativeABI.Runtime.NativeABIText")!;
-        var manifest = (string)((IFieldSymbol)text.GetMembers("Manifest").Single()).ConstantValue!;
-        return ManifestFile.Select(manifest, "0.2.0", symbols);
-    }
-
-    private static readonly Lazy<string> Selected = new(() => Candidate(Generate(Surface), "test_park_count", "test_time"));
-
     [Fact]
     public void FrozenSelectionIncludesReleaseAndExcludesNewMembers()
     {

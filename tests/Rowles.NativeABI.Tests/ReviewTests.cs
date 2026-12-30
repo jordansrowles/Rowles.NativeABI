@@ -1,9 +1,10 @@
 ﻿using Rowles.NativeABI.Tool;
 using Rowles.NativeABI.Tool.Review;
+using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
 
 namespace Rowles.NativeABI.Tests;
 
-public sealed partial class GeneratorTests
+public sealed class ReviewTests
 {
     [Fact]
     public void VerificationRequiresBothTheDeclaredAndPublishedContract()

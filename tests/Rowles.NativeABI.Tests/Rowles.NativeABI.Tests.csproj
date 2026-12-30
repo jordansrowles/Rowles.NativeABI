@@ -9,6 +9,8 @@
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
     <NoWarn>$(NoWarn);CS0649</NoWarn>
+    <!-- The tests mostly run the C# compiler for a short time, so measuring it to optimise it costs more than it saves. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <PropertyGroup Condition="'$(NativeABIBenchmarks)' == 'true'">
     <IsTestProject>false</IsTestProject>

@@ -32,8 +32,15 @@ internal static class ExportWriter
 
     internal static string Build(TypeMapper mapper, IMethodSymbol method, INamedTypeSymbol self, string symbol, string identity, string call, bool owns, string origin, List<Export> exports, ISymbol documented = null, ITypeSymbol returns = null)
     {
+        mapper.Begin();
+        var reason = Write(mapper, method, self, symbol, identity, call, owns, origin, exports, documented, returns);
+        if (reason != null) mapper.Reject();
+        return reason;
+    }
+
+    private static string Write(TypeMapper mapper, IMethodSymbol method, INamedTypeSymbol self, string symbol, string identity, string call, bool owns, string origin, List<Export> exports, ISymbol documented, ITypeSymbol returns)
+    {
         if (!TypeMapper.Valid(symbol)) return "invalid C symbol";
-        mapper.Dependencies.Clear();
         var native = new List<NativeParameter>();
         var before = new StringBuilder();
         if (self != null)

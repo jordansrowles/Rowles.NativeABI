@@ -25,13 +25,37 @@ internal sealed class TypeMapper
     public readonly HashSet<string> Dependencies = new HashSet<string>(StringComparer.Ordinal);
     public readonly Dictionary<string, string> PinnedEnums = new Dictionary<string, string>(StringComparer.Ordinal);
     public readonly SortedSet<string> UsedHandles = new SortedSet<string>(StringComparer.Ordinal);
+    /// <summary>C names that no enum may take.</summary>
+    public readonly HashSet<string> Reserved = new HashSet<string>(StringComparer.Ordinal);
+    private readonly List<string> _newEnums = new List<string>(), _newHandles = new List<string>();
 
     public TypeMapper(string prefix, Dictionary<ITypeSymbol, string> handles, Dictionary<ITypeSymbol, (string, bool)> structs)
     {
         Prefix = prefix + "_";
         _handles = handles;
         _structs = structs;
+        Reserved.UnionWith(handles.Values);
+        Reserved.UnionWith(structs.Values.Select(s => s.Item1));
+        Reserved.Add(Prefix + "object");
+        Reserved.Add(Prefix + "status");
     }
+
+    /// <summary>Starts another export, which must be followed by Reject if it cannot be made.</summary>
+    public void Begin()
+    {
+        Dependencies.Clear();
+        _newEnums.Clear();
+        _newHandles.Clear();
+    }
+
+    /// <summary>Forgets the types that only the rejected export used.</summary>
+    public void Reject()
+    {
+        foreach (var name in _newEnums) UsedEnums.Remove(name);
+        foreach (var name in _newHandles) UsedHandles.Remove(name);
+    }
+
+    public bool IsTypeName(string name) => Reserved.Contains(name) || UsedEnums.ContainsKey(name);
 
     public static string Cs(ITypeSymbol t) => t.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(Full);
 
@@ -75,6 +99,8 @@ internal sealed class TypeMapper
             var e = (INamedTypeSymbol)t;
             if (!TryPlain(e.EnumUnderlyingType, out _, out cs)) return false;
             c = EnumName(e);
+            if (c == null) return false;
+            if (!UsedEnums.ContainsKey(c)) _newEnums.Add(c);
             UsedEnums[c] = e;
             Dependencies.Add(c);
             return true;
@@ -82,14 +108,33 @@ internal sealed class TypeMapper
         return false;
     }
 
-    public string EnumName(INamedTypeSymbol e)
+    /// <summary>A name that belongs to this enum alone, or null if every name it could have belongs to another type.</summary>
+    private string EnumName(INamedTypeSymbol e)
     {
-        // The support code's own enums are Native* in C#; C does not need the word.
-        if (PinnedEnums.TryGetValue(e.GetDocumentationCommentId(), out var pinned)) return pinned;
+        bool Own(string name) => UsedEnums.TryGetValue(name, out var other) && SymbolEqualityComparer.Default.Equals(other, e);
+        bool Free(string name) => !UsedEnums.ContainsKey(name) && !Reserved.Contains(name);
+        if (PinnedEnums.TryGetValue(e.GetDocumentationCommentId(), out var pinned))
+            return Own(pinned) || !UsedEnums.ContainsKey(pinned) ? pinned : null;
         var plain = Plain(e, Strip);
-        var name = Prefix + Snake(e.ContainingNamespace.ToDisplayString() == "Rowles.NativeABI.Runtime" && plain.StartsWith("Native", StringComparison.Ordinal) ? plain.Substring(6) : plain);
-        return UsedEnums.TryGetValue(name, out var other) && !SymbolEqualityComparer.Default.Equals(other, e) ? Prefix + Snake(e.ContainingNamespace.Name + "_" + plain) : name;
+        // The support code's own enums are Native* in C#; C does not need the word.
+        if (e.ContainingNamespace.ToDisplayString() == "Rowles.NativeABI.Runtime" && plain.StartsWith("Native", StringComparison.Ordinal))
+            return Prefix + Snake(plain.Substring(6));
+        var names = Names(Prefix, e, plain).ToList();
+        return names.FirstOrDefault(Own) ?? names.FirstOrDefault(Free);
     }
+
+    /// <summary>The short C name of a type, then longer ones with more and more of its namespace.</summary>
+    public static IEnumerable<string> Names(string prefix, INamedTypeSymbol type, string plain)
+    {
+        yield return prefix + Snake(plain);
+        var space = "";
+        for (var n = type.ContainingNamespace; n is { IsGlobalNamespace: false }; n = n.ContainingNamespace)
+        {
+            space = n.Name + "_" + space;
+            yield return prefix + Snake(space + plain);
+        }
+    }
+
     public static string Nested(INamedTypeSymbol t) => t.ContainingType is null ? t.Name : Nested(t.ContainingType) + "_" + t.Name;
 
     public static string Plain(INamedTypeSymbol t, string strip)
@@ -132,7 +177,7 @@ internal sealed class TypeMapper
 
     private void UseHandle(string name)
     {
-        UsedHandles.Add(name);
+        if (UsedHandles.Add(name)) _newHandles.Add(name);
         Dependencies.Add(name);
     }
 
@@ -457,6 +502,7 @@ internal sealed class TypeMapper
         if (d.StartsWith("System.Threading.Tasks.", StringComparison.Ordinal) || d.StartsWith("System.Collections.Generic.IAsync", StringComparison.Ordinal)) return "async";
         if (d.StartsWith("System.Collections.", StringComparison.Ordinal)) return "dictionary or other collection";
         if (d.StartsWith("(", StringComparison.Ordinal)) return "tuple";
+        if (t.TypeKind == TypeKind.Enum) return "another type has the C name of the enum " + d;
         if (t.IsRefLikeType) return "ref struct or span";
         if (t is INamedTypeSymbol n && n.IsGenericType) return "generic";
         return "type outside the ABI: " + d;

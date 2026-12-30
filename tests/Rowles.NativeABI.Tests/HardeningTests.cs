@@ -1,8 +1,9 @@
 ﻿using System.Reflection;
+using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
 
 namespace Rowles.NativeABI.Tests;
 
-public sealed partial class GeneratorTests
+public sealed class HardeningTests
 {
     [Fact]
     public void InitPropertiesAreReadOnly()

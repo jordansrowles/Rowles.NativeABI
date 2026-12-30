@@ -4,45 +4,12 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using Rowles.NativeABI.Generator;
+using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
 
 namespace Rowles.NativeABI.Tests;
 
-public sealed partial class GeneratorTests
+public sealed class GeneratorTests
 {
-    private static readonly MetadataReference[] References = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-        .Split(Path.PathSeparator).Where(path => Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal))
-        .Select(path => MetadataReference.CreateFromFile(path)).ToArray();
-
-    private static CSharpCompilation Compile(string code)
-    {
-        var assembly = typeof(GeneratorTests).Assembly;
-        var trees = assembly.GetManifestResourceNames().Where(n => n.EndsWith(".cs", StringComparison.Ordinal))
-            .Select(n => CSharpSyntaxTree.ParseText(SourceText.From(assembly.GetManifestResourceStream(n)!)));
-        return CSharpCompilation.Create("Example", trees.Append(CSharpSyntaxTree.ParseText(
-            "using System; using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"test\")]\n" + code)), References,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable));
-    }
-
-    private static GeneratorDriver Driver(string? baseline = null, bool frozen = false) => CSharpGeneratorDriver.Create(
-        [new NativeABIGenerator().AsSourceGenerator()], additionalTexts: baseline is null ? [] : [new Baseline(baseline)],
-        optionsProvider: frozen ? new FrozenOptions() : null, driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, true));
-
-    private static GeneratedLibrary Generate(string source, string? baseline = null, string? expected = null, bool frozen = false)
-    {
-        var driver = Driver(baseline, frozen).RunGeneratorsAndUpdateCompilation(Compile(source), out var compilation, out var diagnostics);
-        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error || d.Id == "CS8785").ToArray();
-        if (expected == null)
-        {
-            Assert.Empty(errors);
-            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
-        }
-        else Assert.Contains(errors, d => d.Id == expected);
-        string Field(string name) => (string?)compilation.GetTypeByMetadataName("Rowles.NativeABI.Runtime.NativeABIText")?
-            .GetMembers(name).OfType<IFieldSymbol>().Single().ConstantValue ?? "";
-        return new(Field("Header"), Field("Lock"), string.Join("\n", driver.GetRunResult().GeneratedTrees),
-            diagnostics.ToArray(), compilation);
-    }
-
     [Fact]
     public void HeaderCompilesInBothLanguages()
     {

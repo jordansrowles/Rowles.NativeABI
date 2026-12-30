@@ -29,3 +29,5 @@
 - Libraries and namespaces with names that start with `System` or `Microsoft` are treated like any other. Before, ownership was not checked and members could go missing.
 - A public class of `NativeExport` adapters is no longer exported a second time by `NativeProjectAssembly`, and neither are types that have `NativeHandle` or `NativeStruct`.
 - A static class with nothing public no longer takes a C name from another type.
+- Enums that share a name in different namespaces each get a C name of their own, and keep it once it is in the lock. Before, three of them could share one conversion, which refused valid values.
+- A method that is left out no longer adds the types of its parameters to the header. `report` lists every member that is left out, including name clashes.

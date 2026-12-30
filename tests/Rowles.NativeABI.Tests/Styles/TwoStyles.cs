@@ -31,27 +31,31 @@ internal static class TwoStyles
 
     private static readonly SyntaxTree s_usings = CSharpSyntaxTree.ParseText(Usings, s_parse);
 
-    private static SyntaxTree Parse(string source) => CSharpSyntaxTree.ParseText("#nullable enable\n" + source, s_parse);
+    /// <summary>Goes between the files of a library that has several.</summary>
+    public const string NextFile = "\n// next file\n";
+
+    private static IEnumerable<SyntaxTree> Parse(string source) =>
+        source.Split(NextFile).Select(file => CSharpSyntaxTree.ParseText("#nullable enable\n" + file, s_parse));
 
     private static CSharpCompilation Compile(string name, IEnumerable<SyntaxTree> trees, params MetadataReference[] references) =>
         CSharpCompilation.Create(name, trees.Append(s_usings), Framework.AddRange(references),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable));
 
     public static StyleOutput Inside(string library, string contract, string name = Library, string? baseline = null, bool frozen = false) =>
-        Generate(Compile(name, [.. s_support, Parse(library), Parse(contract)]), [], baseline, frozen);
+        Generate(Compile(name, [.. s_support, .. Parse(library), .. Parse(contract)]), [], baseline, frozen);
 
     /// <param name="reference">Whether to compile against a reference assembly, as a project reference does, or the library itself, as a package does.</param>
     public static StyleOutput Outside(string library, string contract, bool reference, string name = Library, string? baseline = null, bool frozen = false)
     {
-        var (assembly, documentation) = Emit(Compile(name, [Parse(library)]), reference);
-        return Generate(Compile(Wrapper, [.. s_support, Parse(contract)], assembly), [new Documentation(name, documentation)], baseline, frozen);
+        var (assembly, documentation) = Emit(Compile(name, Parse(library)), reference);
+        return Generate(Compile(Wrapper, [.. s_support, .. Parse(contract)], assembly), [new Documentation(name, documentation)], baseline, frozen);
     }
 
     /// <summary>Compiles a library that already has a C API of its own.</summary>
     public static StyleOutput Around(StyleOutput inner, string contract)
     {
         var (assembly, documentation) = Emit(inner.Compilation, reference: false);
-        return Generate(Compile(Wrapper, [.. s_support, Parse(contract)], assembly), [new Documentation(Library, documentation)], null, false);
+        return Generate(Compile(Wrapper, [.. s_support, .. Parse(contract)], assembly), [new Documentation(Library, documentation)], null, false);
     }
 
     private static (MetadataReference, string) Emit(Compilation compilation, bool reference)

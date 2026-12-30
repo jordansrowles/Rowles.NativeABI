@@ -12,7 +12,7 @@ internal static class TwinSets
     public static TheoryData<string> All => [.. Names];
 
     public static string Read(string set, string part) =>
-        string.Join("\n", Directory.GetFiles(Path.Combine(Root, set, part), "*.cs").Order(StringComparer.Ordinal).Select(File.ReadAllText));
+        string.Join(TwoStyles.NextFile, Directory.GetFiles(Path.Combine(Root, set, part), "*.cs").Order(StringComparer.Ordinal).Select(File.ReadAllText));
 
     public static string Lock(string set) => File.ReadAllText(Path.Combine(Root, set, "native-abi.lock")).ReplaceLineEndings("\n");
 }

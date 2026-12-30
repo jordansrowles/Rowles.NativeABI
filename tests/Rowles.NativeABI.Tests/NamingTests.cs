@@ -244,6 +244,15 @@ public sealed class NamingTests
         Generate(Api(after), library.Lock, "NABI004");
     }
 
+    /// <summary>Every C compiler must read the same text, without a warning.</summary>
+    [Fact]
+    public void ConstantTextIsEscaped()
+    {
+        var library = Generate("[assembly: NativeProject(typeof(Garden), \"test_garden\")] public static class Garden { public const string Sign = \"\\\"Tea\\\"??/ \\\\ \\u00a35\\n9 a1\"; }");
+        Assert.Contains("""#define TEST_GARDEN_SIGN "\"Tea\"\?\?/ \\ \302\243" "5\012" "9 a1" """.TrimEnd(), library.Header);
+        ClientCompiler.Check(library.Header);
+    }
+
     [Theory]
     [InlineData("double.PositiveInfinity", "double", "constant that C cannot write")]
     [InlineData("(Diet)7", "Diet", "constant that C cannot write")]

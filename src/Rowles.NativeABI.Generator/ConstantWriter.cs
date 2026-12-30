@@ -104,10 +104,17 @@ internal static class ConstantWriter
     private static string Quote(byte[] bytes)
     {
         var text = new StringBuilder("\"");
+        bool octal = false;
         foreach (byte b in bytes)
-            // Three digits always end the escape. A question mark can start a trigraph.
-            if (b < 32 || b > 126 || b is (byte)'"' or (byte)'\\' or (byte)'?') text.Append('\\').Append(Convert.ToString(b, 8).PadLeft(3, '0'));
+        {
+            // Three digits always end the escape, but the Windows compiler warns about a digit after it.
+            if (octal && b is >= (byte)'0' and <= (byte)'9') text.Append("\" \"");
+            octal = b < 32 || b > 126;
+            if (octal) text.Append('\\').Append(Convert.ToString(b, 8).PadLeft(3, '0'));
+            // A question mark can start a trigraph.
+            else if (b is (byte)'"' or (byte)'\\' or (byte)'?') text.Append('\\').Append((char)b);
             else text.Append((char)b);
+        }
         return text.Append('"').ToString();
     }
 }

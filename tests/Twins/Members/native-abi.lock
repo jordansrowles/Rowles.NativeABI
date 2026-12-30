@@ -8,7 +8,7 @@ MEM_LIMITS_DEEPEST	global::Parks.Members.Limits|F:Parks.Members.Limits.Deepest	c
 MEM_LIMITS_FENCED	global::Parks.Members.Limits|F:Parks.Members.Limits.Fenced	const bool true
 MEM_LIMITS_MARKER	global::Parks.Members.Limits|F:Parks.Members.Limits.Marker	const uint16_t 233
 MEM_LIMITS_MOST_BEDS	global::Parks.Members.Limits|F:Parks.Members.Limits.MostBeds	const int32_t 12
-MEM_LIMITS_MOTTO	global::Parks.Members.Limits|F:Parks.Members.Limits.Motto	const text "Dig \042deep\042\134 \077\077/ \302\2435"
+MEM_LIMITS_MOTTO	global::Parks.Members.Limits|F:Parks.Members.Limits.Motto	const text "Dig \"deep\"\\ \?\?/ \302\243" "5"
 MEM_LIMITS_NOTHING	global::Parks.Members.Limits|F:Parks.Members.Limits.Nothing	const text ""
 MEM_LIMITS_PATHS	global::Parks.Members.Limits|F:Parks.Members.Limits.Paths	const uint8_t 200
 MEM_LIMITS_SHADE	global::Parks.Members.Limits|F:Parks.Members.Limits.Shade	const float (0.1f)

@@ -77,9 +77,9 @@ uses the library.
 
 ## Read next
 
-- [The guide](https://github.com/jordansrowles/Rowles.Native/blob/main/docs/guide.md) covers ownership, errors,
+- [The guide](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/docs/guide.md) covers ownership, errors,
   callbacks, structs, wrapping a library you cannot change, and freezing an API.
-- [Line index](https://github.com/jordansrowles/Rowles.Native/tree/main/examples/LineIndex) is a complete example
+- [Line index](https://github.com/jordansrowles/Rowles.NativeABI/tree/main/examples/LineIndex) is a complete example
   with a C program.
 
 ## Licence

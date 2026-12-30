@@ -5,8 +5,8 @@
     <PackageId>Rowles.NativeABI</PackageId>
     <AssemblyName>Rowles.NativeABI.Generator</AssemblyName>
     <Authors>Jordan Rowles</Authors>
-    <PackageProjectUrl>https://github.com/jordansrowles/Rowles.Native</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/jordansrowles/Rowles.Native</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/jordansrowles/Rowles.NativeABI</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jordansrowles/Rowles.NativeABI</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
     <Description>Generate a checked C API for a .NET Native AOT shared library.</Description>

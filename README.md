@@ -1,4 +1,4 @@
-# Rowles.Native
+# Rowles.NativeABI
 
 Rowles.NativeABI grew out of [LeanCorpus](https://github.com/jordansrowles/LeanCorpus). It lets you call .NET code from C or C++ without writing a wrapper for every method.
 

@@ -1,6 +1,17 @@
 #include "col.h"
 #include "check.h"
 
+/* Reads a list of three numbers one at a time, then all at once. */
+#define ROW(function, kind, type, first) do { \
+        type one = 0, all[3] = {0, 0, 0}; \
+        size_t copied = 0; \
+        OK(col_rows_##function(3, &list, NULL)); \
+        OK(col_list_get_##kind(list, 0, &one, NULL)); \
+        OK(col_list_copy_##kind(list, all, 3, &copied, NULL)); \
+        CHECK(copied == 3 && one == (type)(first) && all[0] == one && all[2] == (type)((first) * 3)); \
+        OK(col_free(list, NULL)); \
+    } while (0)
+
 static void count_is(col_list *list, int32_t expected) {
     int32_t count = -1;
     OK(col_list_count(list, &count, NULL));
@@ -88,6 +99,16 @@ int main(void) {
     CHECK(col_lists_tallest(lists, trees, 2, 1, &list, NULL) == COL_STATUS_INVALID_HANDLE);
     OK(col_free(trees[1], NULL));
     OK(col_free(lists, NULL));
+
+    ROW(bytes, byte, uint8_t, 1);
+    ROW(small_numbers, sbyte, int8_t, -1);
+    ROW(shorts, short, int16_t, -1);
+    ROW(unsigned_shorts, ushort, uint16_t, 1);
+    ROW(unsigned_numbers, uint, uint32_t, 1);
+    ROW(large_numbers, long, int64_t, -1);
+    ROW(unsigned_large_numbers, ulong, uint64_t, 1);
+    ROW(shares, float, float, 0.5f);
+    ROW(sizes, nuint, size_t, 1);
 
     FINISH(col);
 }

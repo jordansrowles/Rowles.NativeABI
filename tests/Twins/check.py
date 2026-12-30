@@ -114,14 +114,20 @@ class Library:
             c.cast(room, c.POINTER(c.c_uint32))[0] = self.sizes[parameter.target]
         return room
 
-    def read(self, parameter, room, keep=None):
+    def read(self, parameter, room, keep=None, source=None):
         """A result that can be compared. Handles are different in each library, so they are only counted."""
         if parameter.type.endswith("**"):
             handle = c.cast(room, c.POINTER(c.c_void_p))[0]
             if parameter.target == "void" or not handle:
                 return bool(handle)
-            if keep is not None and parameter.target not in keep:
-                keep[parameter.target] = handle
+            # Lists have one type for every kind of item, so there is one for each function that made it.
+            # The last one is kept, because the first can be empty.
+            several = parameter.target.endswith("_list")
+            kind = f"{source} list" if several else parameter.target
+            if keep is not None and (several or kind not in keep):
+                if kind in keep:
+                    self.close(keep[kind])
+                keep[kind] = handle
             else:
                 self.close(handle)
             return "handle"
@@ -185,6 +191,8 @@ def uses(library):
     constructors = [name for name in library.functions if re.search(r"(^|_)new(_|$)", name)]
     others = [name for name in library.functions if name not in constructors and name not in skipped
               and not any(parameter.type == "void*" and parameter.name in name for parameter in library.functions[name])]
+    # Lists come from other functions, so theirs are last.
+    others.sort(key=lambda name: name.startswith("list_"))
     for name in constructors + others:
         parameters = library.functions[name][:-1]
         method = bool(parameters) and library.is_handle(parameters[0])
@@ -220,7 +228,7 @@ def uses(library):
                     values.append(value)
                 status, message = library.call(name, *values)
                 answers.append((name, owner, variant, status, message,
-                                [library.read(parameter, room, made) for parameter, room in results] if status == OK else None))
+                                [library.read(parameter, room, made, name) for parameter, room in results] if status == OK else None))
     for handle in made.values():
         library.close(handle)
     return answers

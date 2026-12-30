@@ -3,6 +3,8 @@
     <NativeABIContractPath Condition="'$(NativeABIContractPath)' == ''">native-abi.lock</NativeABIContractPath>
     <NativeABIMode Condition="'$(NativeABIMode)' == ''">Discovery</NativeABIMode>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Reference assemblies do not say which methods are async void. Those must be left out here too, as they are inside the library. -->
+    <CompileUsingReferenceAssemblies Condition="'$(CompileUsingReferenceAssemblies)' == ''">false</CompileUsingReferenceAssemblies>
     <NativeABITasksPath Condition="'$(NativeABITasksPath)' == ''">$(MSBuildThisFileDirectory)Rowles.NativeABI.Tasks.dll</NativeABITasksPath>
   </PropertyGroup>
   <ItemGroup>

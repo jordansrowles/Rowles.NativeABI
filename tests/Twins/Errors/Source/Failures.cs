@@ -44,6 +44,9 @@ public static class Failures
         _ => new ApplicationException(message)
     });
 
+    /// <summary>Is left out of the C API, because nobody could tell when it is done or that it failed.</summary>
+    public static async void Scatter() => await Task.Yield();
+
     /// <summary>Works until it is asked for a negative number.</summary>
     public static int Root(int value) => value < 0 ? throw new ArgumentOutOfRangeException(nameof(value)) : (int)Math.Sqrt(value);
 }

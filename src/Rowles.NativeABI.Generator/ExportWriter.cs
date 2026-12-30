@@ -41,6 +41,9 @@ internal static class ExportWriter
     private static string Write(TypeMapper mapper, IMethodSymbol method, INamedTypeSymbol self, string symbol, string identity, string call, bool owns, string origin, List<Export> exports, ISymbol documented, ITypeSymbol returns)
     {
         if (!TypeMapper.Valid(symbol)) return "invalid C symbol";
+        // It returns before it is done, and an exception in it ends the program. A compiled library only has the attribute.
+        if (method.ReturnsVoid && (method.IsAsync || method.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.Runtime.CompilerServices.AsyncStateMachineAttribute")))
+            return "async void";
         var native = new List<NativeParameter>();
         var before = new StringBuilder();
         if (self != null)

@@ -16,7 +16,6 @@ public sealed class StyleTests
         var inside = TwoStyles.Inside(library, contract);
         Assert.Empty(inside.Errors);
         Assert.Contains(inside.Report.Split('\n'), line => line.StartsWith("projected ", StringComparison.Ordinal) && !line.StartsWith("projected 0 ", StringComparison.Ordinal));
-        inside.AssertSame(TwoStyles.Outside(library, contract, reference: true));
         inside.AssertSame(TwoStyles.Outside(library, contract, reference: false));
         // The projects are built against this file.
         Assert.Equal(TwinSets.Lock(set), inside.Lock);

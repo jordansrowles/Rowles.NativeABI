@@ -42,3 +42,4 @@
 - A mistake in `NativeStatusMap` is explained where it is, and no longer comes with errors about missing partial methods. Exceptions can share a status.
 - A library with a public class called `Error`, `Buffer`, `List` or another name that every C API has can be exported with `NativeProjectAssembly`. The class gets a longer C name. Before, the build failed.
 - A publish that is interrupted no longer leaves half a header, and on Windows it warns if it cannot find the import library.
+- An `async void` method is left out. Before, C was told that it had succeeded while it still ran, and an exception in it ended the program.

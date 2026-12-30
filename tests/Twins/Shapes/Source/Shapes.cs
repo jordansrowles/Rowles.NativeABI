@@ -39,7 +39,6 @@ public static class AreaExtras
 {
     extension(Area area)
     {
-        /// <summary>Adds up two lengths.</summary>
         public int Around(int width, int depth) => area is null ? 0 : 2 * (width + depth);
         public bool IsThere => area is not null;
     }

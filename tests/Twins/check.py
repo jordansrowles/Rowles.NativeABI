@@ -24,6 +24,7 @@ WAITING = {"gate_hold", "counts_let_go", "valve_shut"}
 # Functions that cannot succeed, and why. Anything else that never succeeds is a gap in these checks.
 ALWAYS_FAIL = {
     "err_fail": "It throws the exception that it is asked for.",
+    "mem_garden_replant": "It throws after it has set its out parameter.",
     "ops_insist_finish": "Its work always ends with an error.",
 }
 SCALARS = {

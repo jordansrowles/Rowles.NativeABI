@@ -12,7 +12,13 @@ internal sealed class RandomApi
     private static readonly string[] s_lists =
         ["int[]", "int[]?", "string[]", "List<int>", "IReadOnlyList<string>", "IEnumerable<double>", "HashSet<string>", "Season[]", "byte[]", "ReadOnlyMemory<byte>"];
 
-    private static readonly string[] s_odd = ["decimal", "DateTime", "Dictionary<string, int>", "Func<int>", "Task", "int[][]", "object?", "Version"];
+    private static readonly string[] s_odd = ["decimal", "DateTime", "Dictionary<string, int>", "Func<int>", "Task", "Task<int>", "ValueTask<string?>", "ValueTask", "int[][]", "object?", "Version"];
+    private static readonly string[] s_constants =
+        ["int Most = 5", "string Motto = \"\\\"Mind\\\" the ducks??/ \\u00a3\"", "double Slope = 0.1", "float Shade = 1e-30f", "long Deepest = long.MinValue", "Season Best = Season.Fall", "Pace Usual = (Pace)9",
+         "decimal Rate = 1.5m", "double Nowhere = double.NaN", "bool Fenced = true", "string? Nobody = null", "char Marker = '\\n'", "int MOST = 6", "int SpringSpring = 7"];
+    private static readonly string[] s_operators =
+        ["int operator +({0} left, int right)", "{0} operator +({0} left, {0} right)", "int operator -({0} garden)", "bool operator !({0}? garden)", "{0} operator ++({0} garden)", "explicit operator int({0} garden)",
+         "implicit operator {0}(string name)", "explicit operator Season({0} garden)", "long operator <<({0} garden, int by)", "bool operator true({0} garden) => true; public static bool operator false({0} garden)"];
     private static readonly string[] s_methods = ["Open", "Close", "Count", "Get", "Feed", "GetName", "New", "Free", "ListCount", "Default"];
     private static readonly string[] s_parameters = ["value", "name", "count", "register", "@class", "result", "self", "handle", "error", "longName", "mark", "exception"];
     private static readonly string[] s_types = ["Park", "Gate", "Tree", "Bench", "Park", "Systems", "Error"];
@@ -53,7 +59,7 @@ internal sealed class RandomApi
         foreach (string name in names)
         {
             string type = Type(result: false);
-            string reference = !optional && !extension && Chance(8) && type is "int" or "Season" or "double" ? Pick(["ref ", "out ", "in "]) : "";
+            string reference = !optional && !extension && Chance(8) && type is "int" or "Season" or "double" ? Pick(["ref ", "out ", "in "]) : !optional && !extension && type != "ReadOnlySpan<int>" && Chance(12) ? "out " : "";
             string value = reference.Length == 0 ? Default(type) : "";
             if (optional && value.Length == 0) continue;
             optional |= value.Length != 0;
@@ -79,6 +85,29 @@ internal sealed class RandomApi
         {
             string property = Pick(["Size", "Label", "Owner", "First"]);
             if (used.Add(property)) code.Append($"{Comment()}public {modifier}{Type(result: true)} {property} {{ get => throw null!; {Pick(["", "set {}", "internal set {}", isStatic ? "" : "init {}"])} }}\n");
+        }
+        for (int i = _random.Next(3); i > 0; i--)
+        {
+            string field = Pick(["Size", "Label", "Owner", "Depth", "size"]), type = Type(result: true);
+            if (type != "ReadOnlySpan<int>" && used.Add(field)) code.Append($"{Comment()}public {modifier}{Pick(["", "readonly ", "volatile "]).Replace("volatile ", type is "int" or "string" ? "volatile " : "")}{type} {field} = default!;\n");
+        }
+        for (int i = _random.Next(3); i > 0; i--)
+        {
+            string constant = Pick(s_constants);
+            if (used.Add(constant.Split(' ')[1])) code.Append($"{Comment()}public const {constant};\n");
+        }
+        if (!isStatic)
+        {
+            for (int i = _random.Next(3); i > 0; i--)
+            {
+                string made = Pick(s_operators);
+                if (used.Add(made)) code.Append($"{Comment()}public static {string.Format(made, name)} => throw null!;\n");
+            }
+            foreach (string key in new[] { "int", "string", "Season" }.Where(_ => Chance(15)))
+                code.Append($"{Comment()}public {Pick(s_plain)} this[{key} at] {{ get => throw null!; {Pick(["", "set {}"])} }}\n");
+            if (Chance(20)) code.Append("public override string ToString() => \"\";\n");
+            if (Chance(20) && !isRecord && used.Add("new(copy)")) code.Append($"public {name}({name} other) => throw null!;\n");
+            if (Chance(10) && used.Add("Deconstruct")) code.Append("public void Deconstruct(out int size, out string? label) => throw null!;\n");
         }
         for (int i = _random.Next(1, 7); i > 0; i--)
         {
@@ -128,11 +157,12 @@ internal sealed class RandomApi
             code = new StringBuilder(code.ToString()).Append("\n}\nnamespace Parks." + space + "\n{\n").Append(text);
         string library = code.ToString().Replace("namespace Parks;", "namespace Parks\n{") + "\n}\n";
 
+        string tasks = Chance(50) ? ", Async = true" : "";
         if (Chance(70))
-            contract.Append($"[assembly: NativeProjectAssembly(typeof(global::Parks.Anchor){(Chance(75) ? ", SkipUndecided = true" : "")}{(Chance(15) ? ", Except = new[] { \"Parks.North\" }" : "")})]\n");
+            contract.Append($"[assembly: NativeProjectAssembly(typeof(global::Parks.Anchor){(Chance(75) ? ", SkipUndecided = true" : "")}{(Chance(15) ? ", Except = new[] { \"Parks.North\" }" : "")}{tasks})]\n");
         else
             for (int i = 0; i < projected.Count; i++)
-                contract.Append($"[assembly: NativeProject(typeof({projected[i]}), \"park_item{i}\")]\n");
+                contract.Append($"[assembly: NativeProject(typeof({projected[i]}), \"park_item{i}\"{tasks})]\n");
         return (library, contract.ToString());
     }
 

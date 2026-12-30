@@ -16,4 +16,9 @@ internal sealed class NativeProjectAttribute(Type type, string name) : Attribute
     public string[]? Only { get; set; }
     /// <summary>The function that must be used to release this type instead of the general free.</summary>
     public string? ClosedBy { get; set; }
+    /// <summary>
+    /// Exports the methods of the type that return a Task or a ValueTask too. C gets one function that starts the work,
+    /// with _start after its name, and one that takes the result, with _finish.
+    /// </summary>
+    public bool Async { get; set; }
 }

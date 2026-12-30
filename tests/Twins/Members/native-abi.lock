@@ -1,0 +1,116 @@
+mem_soil	T:Parks.Members.Soil	enum int32_t CLAY=1 SAND=2
+mem_status	T:Rowles.NativeABI.Runtime.NativeStatus	enum int32_t OK=0 INVALID_ARGUMENT=1 INVALID_HANDLE=2 NOT_FOUND=3 IO=4 CORRUPT=5 CANCELLED=8 CLOSED=9 TIMEOUT=10 UNSUPPORTED=11 INVALID_STATE=12 OUT_OF_MEMORY=13 FORKED=14 INTERNAL=99
+mem_buffer	S:mem_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+mem_guid	S:mem_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
+mem_str	S:mem_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+MEM_LIMITS_COLDEST	global::Parks.Members.Limits|F:Parks.Members.Limits.Coldest	const int8_t (-128)
+MEM_LIMITS_DEEPEST	global::Parks.Members.Limits|F:Parks.Members.Limits.Deepest	const int64_t INT64_MIN
+MEM_LIMITS_FENCED	global::Parks.Members.Limits|F:Parks.Members.Limits.Fenced	const bool true
+MEM_LIMITS_MARKER	global::Parks.Members.Limits|F:Parks.Members.Limits.Marker	const uint16_t 233
+MEM_LIMITS_MOST_BEDS	global::Parks.Members.Limits|F:Parks.Members.Limits.MostBeds	const int32_t 12
+MEM_LIMITS_MOTTO	global::Parks.Members.Limits|F:Parks.Members.Limits.Motto	const text "Dig \042deep\042\134 \077\077/ \302\2435"
+MEM_LIMITS_NOTHING	global::Parks.Members.Limits|F:Parks.Members.Limits.Nothing	const text ""
+MEM_LIMITS_PATHS	global::Parks.Members.Limits|F:Parks.Members.Limits.Paths	const uint8_t 200
+MEM_LIMITS_SHADE	global::Parks.Members.Limits|F:Parks.Members.Limits.Shade	const float (0.1f)
+MEM_LIMITS_SLOPE	global::Parks.Members.Limits|F:Parks.Members.Limits.Slope	const double (1.0)
+MEM_LIMITS_TINY	global::Parks.Members.Limits|F:Parks.Members.Limits.Tiny	const double (4.94065645841247E-324)
+MEM_LIMITS_USUAL	global::Parks.Members.Limits|F:Parks.Members.Limits.Usual	const mem_soil MEM_SOIL_SAND
+MEM_LIMITS_WIDEST	global::Parks.Members.Limits|F:Parks.Members.Limits.Widest	const uint64_t UINT64_C(18446744073709551615)
+mem_abi_version	X:mem_abi_version	int32_t mem_abi_version(int32_t* major, int32_t* minor, int32_t* patch, mem_error** error)
+mem_buffer_free	X:mem_buffer_free	int32_t mem_buffer_free(const mem_buffer* buffer, mem_error** error)
+mem_cancel_new	X:mem_cancel_new	int32_t mem_cancel_new(mem_cancel** result, mem_error** error) | owned, required result
+mem_cancel_trigger	X:mem_cancel_trigger	int32_t mem_cancel_trigger(mem_cancel* cancel, mem_error** error) | cancel=required
+mem_error_detail	X:mem_error_detail	int32_t mem_error_detail(mem_error* failure, mem_buffer* result, mem_error** error) | failure=required, required result, result text
+mem_error_message	X:mem_error_message	int32_t mem_error_message(mem_error* failure, mem_buffer* result, mem_error** error) | failure=required, required result, result text
+mem_error_status	X:mem_error_status	int32_t mem_error_status(mem_error* failure, mem_status* result, mem_error** error) | failure=required
+mem_free	X:mem_free	int32_t mem_free(void* handle, mem_error** error)
+mem_garden_count_words	global::Parks.Members.Garden|M:Parks.Members.Garden.CountWords(System.ReadOnlySpan{System.Char})	int32_t mem_garden_count_words(const char* text, size_t text_len, int32_t* result, mem_error** error)
+mem_garden_deconstruct	global::Parks.Members.Garden|M:Parks.Members.Garden.Deconstruct(System.Int32@,System.Int32@)	int32_t mem_garden_deconstruct(mem_garden* self, int32_t* opened, int32_t* benches, mem_error** error) | opened=Out, benches=Out
+mem_garden_double	global::Parks.Members.Garden|M:Parks.Members.Garden.Double(System.Nullable{System.TimeSpan})	int32_t mem_garden_double(const int64_t* time_us, int64_t* result_us, bool* has_result, mem_error** error)
+mem_garden_equals	global::Parks.Members.Garden|M:Parks.Members.Garden.Equals(Parks.Members.Garden)	int32_t mem_garden_equals(mem_garden* self, mem_garden* other, bool* result, mem_error** error) | other=optional
+mem_garden_equals_with_obj	global::Parks.Members.Garden|M:Parks.Members.Garden.Equals(System.Object)	int32_t mem_garden_equals_with_obj(mem_garden* self, mem_object* obj, bool* result, mem_error** error) | obj=optional
+mem_garden_from_int32	global::Parks.Members.Garden|M:Parks.Members.Garden.op_Explicit(System.Int32)~Parks.Members.Garden	int32_t mem_garden_from_int32(int32_t opened, mem_garden** result, mem_error** error) | owned, required result
+mem_garden_get_benches	global::Parks.Members.Garden|F:Parks.Members.Garden.Benches	int32_t mem_garden_get_benches(mem_garden* self, int32_t* result, mem_error** error)
+mem_garden_get_ground	global::Parks.Members.Garden|F:Parks.Members.Garden.Ground	int32_t mem_garden_get_ground(mem_garden* self, mem_soil* result, mem_error** error)
+mem_garden_get_hash_code	global::Parks.Members.Garden|M:Parks.Members.Garden.GetHashCode	int32_t mem_garden_get_hash_code(mem_garden* self, int32_t* result, mem_error** error)
+mem_garden_get_id	global::Parks.Members.Garden|F:Parks.Members.Garden.Id	int32_t mem_garden_get_id(mem_garden* self, mem_guid* result, mem_error** error)
+mem_garden_get_item	global::Parks.Members.Garden|M:Parks.Members.Garden.get_Item(System.Int32)	int32_t mem_garden_get_item(mem_garden* self, int32_t row, int32_t* result, mem_error** error)
+mem_garden_get_item_with_plant	global::Parks.Members.Garden|M:Parks.Members.Garden.get_Item(System.String)	int32_t mem_garden_get_item_with_plant(mem_garden* self, const char* plant, size_t plant_len, int32_t* result, mem_error** error) | plant=required
+mem_garden_get_next	global::Parks.Members.Garden|F:Parks.Members.Garden.Next	int32_t mem_garden_get_next(mem_garden* self, mem_garden** result, mem_error** error) | borrowed, nullable result
+mem_garden_get_opened	global::Parks.Members.Garden|F:Parks.Members.Garden.Opened	int32_t mem_garden_get_opened(mem_garden* self, int32_t* result, mem_error** error)
+mem_garden_get_sign	global::Parks.Members.Garden|F:Parks.Members.Garden.Sign	int32_t mem_garden_get_sign(mem_garden* self, mem_buffer* result, mem_error** error) | nullable result, result text
+mem_garden_get_town	global::Parks.Members.Garden|F:Parks.Members.Garden.Town	int32_t mem_garden_get_town(mem_buffer* result, mem_error** error) | required result, result text
+mem_garden_get_visitors	global::Parks.Members.Garden|M:Parks.Members.Garden.get_Visitors	int32_t mem_garden_get_visitors(int32_t* result, mem_error** error)
+mem_garden_new	global::Parks.Members.Garden|M:Parks.Members.Garden.#ctor(System.Int32)	int32_t mem_garden_new(int32_t opened, mem_garden** result, mem_error** error) | owned
+mem_garden_new_copy	global::Parks.Members.Garden|M:Parks.Members.Garden.#ctor(Parks.Members.Garden)	int32_t mem_garden_new_copy(mem_garden* other, mem_garden** result, mem_error** error) | owned, other=required
+mem_garden_op_addition	global::Parks.Members.Garden|M:Parks.Members.Garden.op_Addition(Parks.Members.Garden,System.Int32)	int32_t mem_garden_op_addition(mem_garden* garden, int32_t benches, mem_garden** result, mem_error** error) | owned, garden=required, required result
+mem_garden_op_equality	global::Parks.Members.Garden|M:Parks.Members.Garden.op_Equality(Parks.Members.Garden,Parks.Members.Garden)	int32_t mem_garden_op_equality(mem_garden* left, mem_garden* right, bool* result, mem_error** error) | left=optional, right=optional
+mem_garden_op_greater_than	global::Parks.Members.Garden|M:Parks.Members.Garden.op_GreaterThan(Parks.Members.Garden,Parks.Members.Garden)	int32_t mem_garden_op_greater_than(mem_garden* left, mem_garden* right, bool* result, mem_error** error) | left=required, right=required
+mem_garden_op_inequality	global::Parks.Members.Garden|M:Parks.Members.Garden.op_Inequality(Parks.Members.Garden,Parks.Members.Garden)	int32_t mem_garden_op_inequality(mem_garden* left, mem_garden* right, bool* result, mem_error** error) | left=optional, right=optional
+mem_garden_op_less_than	global::Parks.Members.Garden|M:Parks.Members.Garden.op_LessThan(Parks.Members.Garden,Parks.Members.Garden)	int32_t mem_garden_op_less_than(mem_garden* left, mem_garden* right, bool* result, mem_error** error) | left=required, right=required
+mem_garden_op_ones_complement	global::Parks.Members.Garden|M:Parks.Members.Garden.op_OnesComplement(Parks.Members.Garden)	int32_t mem_garden_op_ones_complement(mem_garden* garden, int32_t* result, mem_error** error) | garden=required
+mem_garden_op_subtraction	global::Parks.Members.Garden|M:Parks.Members.Garden.op_Subtraction(Parks.Members.Garden,Parks.Members.Garden)	int32_t mem_garden_op_subtraction(mem_garden* left, mem_garden* right, int32_t* result, mem_error** error) | left=required, right=required
+mem_garden_op_unary_negation	global::Parks.Members.Garden|M:Parks.Members.Garden.op_UnaryNegation(Parks.Members.Garden)	int32_t mem_garden_op_unary_negation(mem_garden* garden, int32_t* result, mem_error** error) | garden=required
+mem_garden_plan	global::Parks.Members.Garden|M:Parks.Members.Garden.Plan(System.Guid@,System.TimeSpan@)	int32_t mem_garden_plan(mem_garden* self, mem_guid* id, int64_t* open_us, mem_error** error) | id=Out, open=Out
+mem_garden_replant	global::Parks.Members.Garden|M:Parks.Members.Garden.Replant(Parks.Members.Garden@)	int32_t mem_garden_replant(mem_garden* self, mem_garden** garden, int32_t* result, mem_error** error) | borrowed, required garden, garden=Out
+mem_garden_same	global::Parks.Members.Garden|M:Parks.Members.Garden.Same(System.Nullable{System.Guid})	int32_t mem_garden_same(const mem_guid* id, mem_guid* result, bool* has_result, mem_error** error)
+mem_garden_set_benches	global::Parks.Members.Garden|F:Parks.Members.Garden.Benches=	int32_t mem_garden_set_benches(mem_garden* self, int32_t value, mem_error** error)
+mem_garden_set_ground	global::Parks.Members.Garden|F:Parks.Members.Garden.Ground=	int32_t mem_garden_set_ground(mem_garden* self, mem_soil value, mem_error** error)
+mem_garden_set_id	global::Parks.Members.Garden|F:Parks.Members.Garden.Id=	int32_t mem_garden_set_id(mem_garden* self, const mem_guid* value, mem_error** error)
+mem_garden_set_item	global::Parks.Members.Garden|M:Parks.Members.Garden.set_Item(System.Int32,System.Int32)	int32_t mem_garden_set_item(mem_garden* self, int32_t row, int32_t value, mem_error** error)
+mem_garden_set_item_with_plant_value	global::Parks.Members.Garden|M:Parks.Members.Garden.set_Item(System.String,System.Int32)	int32_t mem_garden_set_item_with_plant_value(mem_garden* self, const char* plant, size_t plant_len, int32_t value, mem_error** error) | plant=required
+mem_garden_set_next	global::Parks.Members.Garden|F:Parks.Members.Garden.Next=	int32_t mem_garden_set_next(mem_garden* self, mem_garden* value, mem_error** error) | value=optional
+mem_garden_set_sign	global::Parks.Members.Garden|F:Parks.Members.Garden.Sign=	int32_t mem_garden_set_sign(mem_garden* self, const char* value, size_t value_len, mem_error** error) | value=optional
+mem_garden_set_town	global::Parks.Members.Garden|F:Parks.Members.Garden.Town=	int32_t mem_garden_set_town(const char* value, size_t value_len, mem_error** error) | value=required
+mem_garden_set_visitors	global::Parks.Members.Garden|M:Parks.Members.Garden.set_Visitors(System.Int32)	int32_t mem_garden_set_visitors(int32_t value, mem_error** error)
+mem_garden_to_int32	global::Parks.Members.Garden|M:Parks.Members.Garden.op_Explicit(Parks.Members.Garden)~System.Int32	int32_t mem_garden_to_int32(mem_garden* garden, int32_t* result, mem_error** error) | garden=required
+mem_garden_to_string	global::Parks.Members.Garden|M:Parks.Members.Garden.ToString	int32_t mem_garden_to_string(mem_garden* self, mem_buffer* result, mem_error** error) | required result, result text
+mem_garden_to_string_with_format	global::Parks.Members.Garden|M:Parks.Members.Garden.ToString(System.String)	int32_t mem_garden_to_string_with_format(mem_garden* self, const char* format, size_t format_len, mem_buffer* result, mem_error** error) | format=required, required result, result text
+mem_garden_try_label	global::Parks.Members.Garden|M:Parks.Members.Garden.TryLabel(System.String,System.String@,System.Nullable{System.Int32}@)	int32_t mem_garden_try_label(mem_garden* self, const char* plant, size_t plant_len, mem_buffer* label, int32_t* count, bool* has_count, bool* result, mem_error** error) | plant=required, nullable label, label=Out, count=Out, label text
+mem_garden_try_next	global::Parks.Members.Garden|M:Parks.Members.Garden.TryNext(Parks.Members.Garden@)	int32_t mem_garden_try_next(mem_garden* self, mem_garden** garden, bool* result, mem_error** error) | borrowed, nullable garden, garden=Out
+mem_list_copy_bool	X:mem_list_copy_bool	int32_t mem_list_copy_bool(mem_list* list, uint8_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_byte	X:mem_list_copy_byte	int32_t mem_list_copy_byte(mem_list* list, uint8_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_char	X:mem_list_copy_char	int32_t mem_list_copy_char(mem_list* list, uint16_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_double	X:mem_list_copy_double	int32_t mem_list_copy_double(mem_list* list, double* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_float	X:mem_list_copy_float	int32_t mem_list_copy_float(mem_list* list, float* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_int	X:mem_list_copy_int	int32_t mem_list_copy_int(mem_list* list, int32_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_long	X:mem_list_copy_long	int32_t mem_list_copy_long(mem_list* list, int64_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_nuint	X:mem_list_copy_nuint	int32_t mem_list_copy_nuint(mem_list* list, size_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_sbyte	X:mem_list_copy_sbyte	int32_t mem_list_copy_sbyte(mem_list* list, int8_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_short	X:mem_list_copy_short	int32_t mem_list_copy_short(mem_list* list, int16_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_uint	X:mem_list_copy_uint	int32_t mem_list_copy_uint(mem_list* list, uint32_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_ulong	X:mem_list_copy_ulong	int32_t mem_list_copy_ulong(mem_list* list, uint64_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_copy_ushort	X:mem_list_copy_ushort	int32_t mem_list_copy_ushort(mem_list* list, uint16_t* destination, size_t destination_count, size_t* written, mem_error** error) | list=required, written=Out
+mem_list_count	X:mem_list_count	int32_t mem_list_count(mem_list* list, int32_t* result, mem_error** error) | list=required
+mem_list_get_bool	X:mem_list_get_bool	int32_t mem_list_get_bool(mem_list* list, int32_t index, bool* result, mem_error** error) | list=required
+mem_list_get_byte	X:mem_list_get_byte	int32_t mem_list_get_byte(mem_list* list, int32_t index, uint8_t* result, mem_error** error) | list=required
+mem_list_get_char	X:mem_list_get_char	int32_t mem_list_get_char(mem_list* list, int32_t index, uint16_t* result, mem_error** error) | list=required, result UTF-16 unit
+mem_list_get_double	X:mem_list_get_double	int32_t mem_list_get_double(mem_list* list, int32_t index, double* result, mem_error** error) | list=required
+mem_list_get_float	X:mem_list_get_float	int32_t mem_list_get_float(mem_list* list, int32_t index, float* result, mem_error** error) | list=required
+mem_list_get_int	X:mem_list_get_int	int32_t mem_list_get_int(mem_list* list, int32_t index, int32_t* result, mem_error** error) | list=required
+mem_list_get_long	X:mem_list_get_long	int32_t mem_list_get_long(mem_list* list, int32_t index, int64_t* result, mem_error** error) | list=required
+mem_list_get_nuint	X:mem_list_get_nuint	int32_t mem_list_get_nuint(mem_list* list, int32_t index, size_t* result, mem_error** error) | list=required
+mem_list_get_object	X:mem_list_get_object	int32_t mem_list_get_object(mem_list* list, int32_t index, mem_object** result, mem_error** error) | borrowed, list=required, nullable result
+mem_list_get_sbyte	X:mem_list_get_sbyte	int32_t mem_list_get_sbyte(mem_list* list, int32_t index, int8_t* result, mem_error** error) | list=required
+mem_list_get_short	X:mem_list_get_short	int32_t mem_list_get_short(mem_list* list, int32_t index, int16_t* result, mem_error** error) | list=required
+mem_list_get_string	X:mem_list_get_string	int32_t mem_list_get_string(mem_list* list, int32_t index, mem_buffer* result, mem_error** error) | list=required, nullable result, result text
+mem_list_get_uint	X:mem_list_get_uint	int32_t mem_list_get_uint(mem_list* list, int32_t index, uint32_t* result, mem_error** error) | list=required
+mem_list_get_ulong	X:mem_list_get_ulong	int32_t mem_list_get_ulong(mem_list* list, int32_t index, uint64_t* result, mem_error** error) | list=required
+mem_list_get_ushort	X:mem_list_get_ushort	int32_t mem_list_get_ushort(mem_list* list, int32_t index, uint16_t* result, mem_error** error) | list=required
+mem_live_handles	X:mem_live_handles	int32_t mem_live_handles(int32_t* result, mem_error** error)
+mem_operation_wait	X:mem_operation_wait	int32_t mem_operation_wait(mem_operation* operation, uint32_t timeout_ms, bool* result, mem_error** error) | operation=required
+mem_plant_get_height	global::Parks.Members.Plant|M:Parks.Members.Plant.get_Height	int32_t mem_plant_get_height(mem_plant* self, int32_t* result, mem_error** error)
+mem_plant_get_name	global::Parks.Members.Plant|M:Parks.Members.Plant.get_Name	int32_t mem_plant_get_name(mem_plant* self, mem_buffer* result, mem_error** error) | required result, result text
+mem_plant_new	global::Parks.Members.Plant|M:Parks.Members.Plant.#ctor(System.String)	int32_t mem_plant_new(const char* name, size_t name_len, mem_plant** result, mem_error** error) | owned, Name=required
+mem_plant_to_string	global::Parks.Members.Plant|M:Parks.Members.Plant.ToString	int32_t mem_plant_to_string(mem_plant* self, mem_buffer* result, mem_error** error) | required result, result text
+mem_pump_drain_finish	global::Parks.Members.Pump|M:Parks.Members.Pump.Drain=finish	int32_t mem_pump_drain_finish(mem_operation* operation, mem_error** error) | finishes mem_pump_drain_start
+mem_pump_drain_start	global::Parks.Members.Pump|M:Parks.Members.Pump.Drain=start	int32_t mem_pump_drain_start(mem_pump* self, mem_operation** result, mem_error** error) | finished by mem_pump_drain_finish
+mem_pump_fill_finish	global::Parks.Members.Pump|M:Parks.Members.Pump.FillAsync(System.Int32,System.Threading.CancellationToken)=finish	int32_t mem_pump_fill_finish(mem_operation* operation, int32_t* result, mem_error** error) | finishes mem_pump_fill_start
+mem_pump_fill_start	global::Parks.Members.Pump|M:Parks.Members.Pump.FillAsync(System.Int32,System.Threading.CancellationToken)=start	int32_t mem_pump_fill_start(mem_pump* self, int32_t litres, mem_cancel* cancel, mem_operation** result, mem_error** error) | finished by mem_pump_fill_finish, cancel=default
+mem_pump_get_litres	global::Parks.Members.Pump|M:Parks.Members.Pump.get_Litres	int32_t mem_pump_get_litres(mem_pump* self, int32_t* result, mem_error** error)
+mem_pump_name_finish	global::Parks.Members.Pump|M:Parks.Members.Pump.NameAsync=finish	int32_t mem_pump_name_finish(mem_operation* operation, mem_buffer* result, mem_error** error) | finishes mem_pump_name_start, required result, result text
+mem_pump_name_start	global::Parks.Members.Pump|M:Parks.Members.Pump.NameAsync=start	int32_t mem_pump_name_start(mem_pump* self, mem_operation** result, mem_error** error) | finished by mem_pump_name_finish
+mem_pump_new	global::Parks.Members.Pump|M:Parks.Members.Pump.#ctor	int32_t mem_pump_new(mem_pump** result, mem_error** error) | owned
+mem_pump_rest_finish	global::Parks.Members.Pump|M:Parks.Members.Pump.Rest=finish	int32_t mem_pump_rest_finish(mem_operation* operation, mem_error** error) | finishes mem_pump_rest_start
+mem_pump_rest_start	global::Parks.Members.Pump|M:Parks.Members.Pump.Rest=start	int32_t mem_pump_rest_start(mem_operation** result, mem_error** error) | finished by mem_pump_rest_finish
+mem_tree_new	global::Parks.Members.Tree|M:Parks.Members.Tree.#ctor(System.String)	int32_t mem_tree_new(const char* name, size_t name_len, mem_tree** result, mem_error** error) | owned, Name=required

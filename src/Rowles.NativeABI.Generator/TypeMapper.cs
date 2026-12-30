@@ -74,6 +74,10 @@ internal sealed class TypeMapper
 
     public static string Cs(ITypeSymbol t) => t.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(Full);
 
+    /// <summary>The name of a type as part of the name of a function.</summary>
+    public static string TypeName(ITypeSymbol t) => t is IArrayTypeSymbol a ? TypeName(a.ElementType) + "_array"
+        : t is INamedTypeSymbol n && n.IsGenericType ? Snake(n.Name) + "_" + string.Join("_", n.TypeArguments.Select(TypeName)) : Snake(t.Name);
+
     public static string Snake(string name)
     {
         var sb = new StringBuilder();
@@ -252,7 +256,13 @@ internal sealed class TypeMapper
             .Fields.Select(field => ", " + (field.Offset + field.Size)));
 
     /// <param name="rawName">The C# name, or another one if two parameters would have the same name in C.</param>
-    public string TryParameter(IParameterSymbol p, string rawName, out Marshalled m)
+    /// <summary>Whether a parameter goes to C in the same way as something that the method returns.</summary>
+    public static bool IsResult(Input p) => p.RefKind == RefKind.Out && !p.Has("NativeProgressAttribute")
+        && p.Type.TypeKind != TypeKind.Enum && p.Type.SpecialType is not (SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_SByte or SpecialType.System_Byte
+            or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64
+            or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_UIntPtr);
+
+    public string TryParameter(Input p, string rawName, out Marshalled m)
     {
         m = null;
         if (p.RefKind == RefKind.In && _structs.TryGetValue(p.Type, out var st))
@@ -272,7 +282,7 @@ internal sealed class TypeMapper
             && p.Type.SpecialType != SpecialType.System_IntPtr)
         {
             bool input = p.RefKind == RefKind.Ref;
-            if (p.GetAttributes().Any(a => a.AttributeClass?.Name == "NativeProgressAttribute"))
+            if (p.Has("NativeProgressAttribute"))
             {
                 if (p.Type.TypeKind == TypeKind.Enum) return "enum progress";
                 if (input) return "progress must be an out parameter";
@@ -298,7 +308,7 @@ internal sealed class TypeMapper
             return null;
         }
         if (p.RefKind == RefKind.None && p.Type is INamedTypeSymbol { DelegateInvokeMethod: { } invoke }
-            && p.GetAttributes().Any(a => a.AttributeClass?.Name == "NativeSynchronousAttribute"))
+            && p.Has("NativeSynchronousAttribute"))
         {
             var native = new List<string> { "nint" };
             var cTypes = new List<string> { "void*" };
@@ -328,7 +338,7 @@ internal sealed class TypeMapper
             return null;
         }
         if (p.RefKind != RefKind.None) return "passed by reference";
-        return TryParameter(p.Type, rawName, p.NullableAnnotation == NullableAnnotation.Annotated, out m);
+        return TryParameter(p.Type, rawName, p.Optional, out m);
     }
 
     public string TryParameter(ITypeSymbol t, string rawName, bool nullable, out Marshalled m)
@@ -349,6 +359,13 @@ internal sealed class TypeMapper
             return null;
         }
         var display = t.ToDisplayString();
+        if (display is "System.ReadOnlySpan<char>" or "System.ReadOnlyMemory<char>")
+        {
+            m.Parameters.Add(new NativeParameter { CType = "const char*", CsType = "byte*", Name = name });
+            m.Parameters.Add(new NativeParameter { CType = "size_t", CsType = "nuint", Name = name + "_len" });
+            m.Argument = "global::System.MemoryExtensions.As" + (display.StartsWith("System.ReadOnlySpan", StringComparison.Ordinal) ? "Span" : "Memory") + "(global::Rowles.NativeABI.Runtime.NativeMarshal.String(" + name + ", " + name + "_len, \"" + name + "\"))";
+            return null;
+        }
         if (display == "System.Guid")
         {
             Dependencies.Add(Prefix + "guid");
@@ -376,6 +393,19 @@ internal sealed class TypeMapper
             {
                 m.Parameters.Add(new NativeParameter { CType = "const int64_t*", CsType = "long*", Name = name + "_us" });
                 m.Argument = "(" + name + "_us == null ? null : global::System.TimeSpan.FromTicks(checked(*" + name + "_us * 10L)))";
+                return null;
+            }
+            if (inner.ToDisplayString() == "System.Guid")
+            {
+                TryParameter(inner, rawName, false, out m);
+                m.Argument = "(" + name + " == null ? default(global::System.Guid?) : " + m.Argument + ")";
+                return null;
+            }
+            if (_structs.TryGetValue(inner, out var fields) && !fields.Sized)
+            {
+                Dependencies.Add(fields.Name);
+                m.Parameters.Add(new NativeParameter { CType = "const " + fields.Name + "*", CsType = Cs(inner) + "*", Name = name });
+                m.Argument = "(" + name + " == null ? default(" + Cs(inner) + "?) : *" + name + ")";
                 return null;
             }
             if (!TryPlain(inner, out c, out cs)) return "optional " + inner.ToDisplayString();
@@ -424,7 +454,7 @@ internal sealed class TypeMapper
     {
         string Free(string name) => taken.Contains(name) ? "result_" + name : name;
         r = new MarshalledReturn();
-        if (t.SpecialType == SpecialType.System_Void) return null;
+        if (t == null) return null;
         if (t.IsTupleType && t is INamedTypeSymbol tuple)
         {
             // Each part of a tuple becomes a result of its own, under its own name.
@@ -453,7 +483,7 @@ internal sealed class TypeMapper
         return TryOut(t, owns, taken.Contains("result") ? "result_value" : "result", "returned__", r);
     }
 
-    private string TryOut(ITypeSymbol t, bool owns, string name, string value, MarshalledReturn made)
+    public string TryOut(ITypeSymbol t, bool owns, string name, string value, MarshalledReturn made)
     {
         void Out(string cType, string csType, string n, string store)
         {
@@ -495,8 +525,21 @@ internal sealed class TypeMapper
         if (t.ToDisplayString() == "System.TimeSpan") { Out("int64_t", "long", name + "_us", value + ".Ticks / 10"); return null; }
         if (t is INamedTypeSymbol nt && nt.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
         {
-            if (!TryPlain(nt.TypeArguments[0], out c, out cs)) return "optional " + nt.TypeArguments[0].ToDisplayString();
-            Out(c, cs, name, value + ".HasValue ? " + FromManaged(nt.TypeArguments[0], value + ".Value") + " : default");
+            var inner = nt.TypeArguments[0];
+            string present = value + ".HasValue ? ", missing = " : default";
+            if (inner.ToDisplayString() == "System.TimeSpan") Out("int64_t", "long", name + "_us", present + value + ".Value.Ticks / 10" + missing);
+            else if (inner.ToDisplayString() == "System.Guid")
+            {
+                Dependencies.Add(Prefix + "guid");
+                Out(Prefix + "guid", "global::Rowles.NativeABI.Runtime.NativeGuid", name, present + "global::Rowles.NativeABI.Runtime.NativeGuid.From(" + value + ".Value)" + missing);
+            }
+            else if (_structs.TryGetValue(inner, out var fields) && !fields.Sized)
+            {
+                Dependencies.Add(fields.Name);
+                Out(fields.Name, Cs(inner), name, present + value + ".Value" + missing);
+            }
+            else if (TryPlain(inner, out c, out cs)) Out(c, cs, name, present + FromManaged(inner, value + ".Value") + missing);
+            else return "optional " + inner.ToDisplayString();
             Out("bool", "byte", "has_" + name, "(byte)(" + value + ".HasValue ? 1 : 0)");
             return null;
         }

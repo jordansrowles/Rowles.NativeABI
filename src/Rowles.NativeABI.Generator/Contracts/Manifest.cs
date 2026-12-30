@@ -57,7 +57,7 @@ internal sealed class Manifest
         {
             var fields = line.Split('\t');
             if (fields.Length != 6 || fields.Take(5).Any(string.IsNullOrWhiteSpace) ||
-                fields[3] is not ("runtime" or "adapter" or "projection" or "enum" or "struct" or "handle"))
+                fields[3] is not ("runtime" or "adapter" or "projection" or "constant" or "enum" or "struct" or "handle"))
                 throw new InvalidDataException("Malformed manifest entry " + fields[0]);
             entries.Add(new ContractEntry(fields[0], fields[1], fields[2], fields[3], fields[4],
                 fields[5] == "-" ? Array.Empty<string>() : fields[5].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)));

@@ -17,7 +17,7 @@ internal sealed class FrozenSelection
     internal FrozenSelection(Manifest manifest)
     {
         _manifest = manifest;
-        _projections = manifest.Entries.Values.Where(e => e.Kind == "projection").ToDictionary(e => e.Identity, StringComparer.Ordinal);
+        _projections = manifest.Entries.Values.Where(e => e.Kind is "projection" or "constant").ToDictionary(e => e.Identity, StringComparer.Ordinal);
         _types = new HashSet<string>(_projections.Keys.Select(k => k.Split('|')[0]), StringComparer.Ordinal);
         _handles = manifest.Entries.Values.Where(e => e.Kind == "handle").ToLookup(e => e.Target, StringComparer.Ordinal);
     }
@@ -27,10 +27,10 @@ internal sealed class FrozenSelection
     internal bool Includes(INamedTypeSymbol type) => Projects(type) || Handle(type) != null;
     internal bool Approves(string identity) => _projections.ContainsKey(identity);
 
-    internal bool Approves(string identity, IMethodSymbol method)
+    internal bool Approves(string identity, ISymbol member)
     {
         if (!_projections.TryGetValue(identity, out var binding)) return false;
-        CheckTarget(binding, method);
+        CheckTarget(binding, member);
         return true;
     }
 
@@ -56,9 +56,9 @@ internal sealed class FrozenSelection
         return one;
     }
 
-    private static void CheckTarget(ContractEntry binding, IMethodSymbol method)
+    private static void CheckTarget(ContractEntry binding, ISymbol member)
     {
-        if (binding.Target != ManifestBuilder.Target(method))
+        if (binding.Target != ManifestBuilder.Target(member))
             throw new InvalidDataException("Managed binding differs for " + binding.Symbol);
     }
 }

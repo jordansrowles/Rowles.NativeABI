@@ -24,12 +24,17 @@
 - The details of an error end with the C API and version of the library.
 - `report --json` lists each function and each left-out member as a record.
 - `review` says which libraries it did not compare.
-- Set `Async = true` on a `NativeExport` that returns a `Task`. C gets a function that starts it and one that takes the result, and can wait, cancel or walk away in between. Libraries without such a method do not change.
+- Export fields, indexers, operators, conversions, copy constructors, static setters, `Deconstruct`, and a library's own `ToString`, `Equals` and `GetHashCode`. They need no adapters any more.
+- Constants become macros in the header, and their values are in the lock file.
+- Set `Async = true` on `NativeProject` or `NativeProjectAssembly` to export every method that returns a `Task` or a `ValueTask`.
+- An `out` parameter can be anything that a method can return, such as text, an object or a list. `bool TryGet(string key, out string value)` needs no adapter.
+- Pass text to a `ReadOnlySpan<char>`, and take or return a `Guid`, a `TimeSpan` or a struct that can be missing.
+- Set `Async = true` on a `NativeExport` that returns a `Task` or a `ValueTask`. C gets a function that starts it and one that takes the result, and can wait, cancel or walk away in between. Libraries without such a method do not change.
 
 ## Fixed
 
 - Whole-assembly mode works with libraries that have extension blocks, an enum and a method that want the same C name, or a type that another library has too. Comments on the members of an extension block reach the header.
-- `report` lists every public type and member that has no C function. Indexers, events, operators, fields, some setters, obsolete members, generic types and others were missing without a word. Naming one of them in `Only` now says what is wrong with it.
+- `report` lists every public type and member that has no C function. Events, obsolete members, generic types and others were missing without a word. Naming one of them in `Only` now says what is wrong with it.
 - Release async-only resources, roll back failed result conversions and reject incomplete struct fields and unsupported explicit selections. Init-only properties expose getters only. ([4e18bb619](https://github.com/jordansrowles/LeanCorpus/commit/4e18bb619))
 - `verify` accepts the Brotli functions that .NET exports from Windows libraries that use compression.
 - A result with a list of disposable items needs `Owns = false`, because the list never disposes them. Before, objects made for the list were never released. ([a641b7456](https://github.com/jordansrowles/LeanCorpus/commit/a641b74565df3b87ee981338608d373b2a75a7f8))

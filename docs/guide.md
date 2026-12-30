@@ -4,6 +4,7 @@ Start with a small library, then read the parts you need. The examples use the p
 
 - [Start here](#start-here)
 - [Choose what to export](#choose-what-to-export)
+- [What each member becomes](#what-each-member-becomes)
 - [Inside or outside the library](#inside-or-outside-the-library)
 - [Get the header](#get-the-header)
 - [Call it from C](#call-it-from-c)
@@ -92,8 +93,8 @@ uses the library.
 | Attribute | On | What it does |
 | --- | --- | --- |
 | `NativeLibrary("park")` | assembly | Sets the prefix of every C name. Required |
-| `NativeProject(typeof(Gate), "park_gate")` | assembly | Exports the public members of one type. `Only` picks some of them, and `"new"` means constructors |
-| `NativeProjectAssembly(typeof(Gate))` | assembly | Exports every public type of the library that has `Gate`. `Except` leaves out namespaces |
+| `NativeProject(typeof(Gate), "park_gate")` | assembly | Exports the public members of one type. `Only` picks some of them, and `"new"` means constructors. `Async = true` adds methods that return a `Task` |
+| `NativeProjectAssembly(typeof(Gate))` | assembly | Exports every public type of the library that has `Gate`. `Except` leaves out namespaces. `Async = true` works here too |
 | `NativeExport("park_water")` | static method | Exports a method with exactly this name |
 | `NativeHandle("park_can")` | class | Names a class that only exists for C |
 | `NativeStruct("park_spot")` | struct | Passes a struct by its fields. See [structs](#structs) |
@@ -102,16 +103,37 @@ uses the library.
 | `NativeSynchronous` | parameter | Allows a callback |
 | `NativeProgress` | `out` parameter | Stores the value even if the call fails |
 
-Use `NativeExport` to write a small adapter when a method does not fit C, or to choose its exact name. For example, an
-adapter can turn a dictionary into a list, or close something with a timeout. If the method returns a `Task`, see
-[asynchronous methods](#asynchronous-methods). Methods that cannot cross are left out, and the build
-fails if you named one. `report` lists every public type and member that was left out, and why. [Limits](#limits) says
-what to do about each kind.
+Most members need no code from you. Use `NativeExport` to write a small adapter when a method does not fit C, or to choose
+its exact name. For example, an adapter can turn a dictionary into a list, or close something with a timeout. Members
+that cannot cross are left out, and the build fails if you named one. `report` lists every public type and member that
+was left out, and why. [Limits](#limits) says what to do about each kind.
 
 Your XML comments become comments in the header if `GenerateDocumentationFile` is on in the library's project.
 
 If you build for more than one version of .NET, do not export one of .NET's own enums. A newer version can add a
 value, and then one lock file cannot match both builds. Write an adapter with an enum of your own.
+
+## What each member becomes
+
+With `NativeProject(typeof(Garden), "park_garden")`:
+
+| In C# | In C |
+| --- | --- |
+| `new Garden(1759)` | `park_garden_new` |
+| `new Garden(otherGarden)` | `park_garden_new_copy` |
+| `garden.Water(3)` | `park_garden_water` |
+| `garden.Benches`, a property or a field | `park_garden_get_benches`, and `park_garden_set_benches` if it can change |
+| `garden[3]` | `park_garden_get_item` and `park_garden_set_item` |
+| `garden + 4` | `park_garden_op_addition`. Other operators have their .NET names too |
+| `(int)garden`, `(Garden)1759` | `park_garden_to_int32`, `park_garden_from_int32` |
+| `garden.ToString()`, `Equals` and `GetHashCode` | `park_garden_to_string` and so on, if the library has its own version |
+| `const int MostBeds = 12` | `#define PARK_GARDEN_MOST_BEDS 12` |
+| `garden.PlantAsync()`, with `Async = true` | `park_garden_plant_start` and `park_garden_plant_finish` |
+
+Overloads get longer names, such as `park_garden_water_with_litres`. Once a name is in the lock file it stays the same.
+
+C copies a constant into the program when it is compiled. A new value is therefore a change to the API, and the build
+says so.
 
 ## Inside or outside the library
 
@@ -124,7 +146,7 @@ The attributes can go in either of two places:
   [LeanCorpus](https://github.com/jordansrowles/LeanCorpus/tree/vnext/src/native/Rowles.LeanCorpus.Native) does this for
   a whole search engine.
 
-Both give the same header, the same lock file and the same behaviour. [The tests](testing.md) build seven libraries
+Both give the same header, the same lock file and the same behaviour. [The tests](testing.md) build several libraries
 both ways and run one C program against each pair. Only a few things differ:
 
 | | Inside | Outside |
@@ -242,15 +264,15 @@ An adapter can take the handle as an `nint` instead. It then has to release the 
 | .NET | C |
 | --- | --- |
 | Numbers, `bool`, `char` | The type of the same size. `char` is `uint16_t`, `nuint` is `size_t` |
-| `string` | UTF-8 and a length, or `PARK_NTS` for text that ends with a zero byte. Invalid UTF-8 is an error. A result is a buffer to free with `park_buffer_free` |
+| `string`, and `ReadOnlySpan<char>` as input | UTF-8 and a length, or `PARK_NTS` for text that ends with a zero byte. Invalid UTF-8 is an error. A result is a buffer to free with `park_buffer_free` |
 | `Guid` | 16 bytes in network order |
 | `TimeSpan` | `int64_t` microseconds. Smaller parts are dropped, and too large a value is an error |
 | Enum | Its integer type, with a constant for each value |
-| Nullable number or enum | A pointer that may be `NULL`. A result has a `has_result` flag |
+| Nullable number, enum, `Guid`, `TimeSpan` or struct | A pointer that may be `NULL`. A result has a `has_result` flag |
 | Array or list as input | A pointer and a count of items |
 | Array or list as a result | A list handle |
 | `byte[]`, or a span or memory of numbers, as a result | A buffer in native byte order. Its length is in bytes |
-| Tuple | One result for each item |
+| Tuple, or an `out` parameter | One result for each |
 | Class or interface | A handle. A handle for a type also works where its base type or interface is expected |
 
 A comment above each function in the header says what the C types cannot, such as `result text`, `result list of int32_t`
@@ -310,7 +332,13 @@ A method with a `CancellationToken` takes a `park_cancel`. Make one with `park_c
 
 ## Asynchronous methods
 
-Methods that return a `Task` are left out unless you ask for them. Write an adapter with `Async = true`:
+Methods that return a `Task` or a `ValueTask` are left out unless you ask for them. To get all of those that a type has:
+
+```csharp
+[assembly: NativeProject(typeof(Weather), "park_weather", Async = true)]
+```
+
+`NativeProjectAssembly` has the same setting. You can also write an adapter:
 
 ```csharp
 [NativeExport("park_forecast", Async = true)]
@@ -449,22 +477,18 @@ You can also pin a frozen release with `NativeABIExpectedVersion`, `NativeABIExp
 - 64-bit only. Linux x64, Linux ARM64 and Windows x64 are tested. macOS is not.
 - .NET can change how the process handles signals when it loads.
 
-These have no C form of their own. An adapter is a static method with `NativeExport`:
+These need a decision from you. An adapter is a static method with `NativeExport`:
 
 | In C# | What to do |
 | --- | --- |
 | Generic types and methods | Export a closed type such as `Box<int>`, or write an adapter for the types you need |
-| Init-only setters, `required` members | Use a constructor or a factory. A constructor with `SetsRequiredMembers` is exported |
-| `Task` | Write [an adapter](#asynchronous-methods) with `Async = true` |
-| `ValueTask` | The same, and return `AsTask()` |
-| `IAsyncEnumerable<T>` | Write an adapter that gets one item at a time |
-| `async void` | Return a `Task` instead. Nobody can tell when `async void` is done, or whether it failed |
-| Events, and callbacks that are kept | Write an adapter that C calls to ask for news. A callback only lasts as long as the call, and takes and returns numbers, `bool` and enums |
 | `decimal`, `DateTime`, `Uri`, `Stream` and other .NET types | Pass a number or text, or a class of your own that holds one |
 | Dictionaries and other collections | Return an array or a list |
+| Events, and callbacks that are kept | Write an adapter that C calls to ask for news. A callback only lasts as long as the call, and takes and returns numbers, `bool` and enums |
+| `IAsyncEnumerable<T>` | Write an adapter that gets one item at a time |
+| `async void` | Return a `Task` instead. Nobody can tell when `async void` is done, or whether it failed |
+| Init-only setters, `required` members | Use a constructor or a factory. A constructor with `SetsRequiredMembers` is exported |
 | Members inherited from .NET, such as `Exception.Message` or those of `List<T>` | Write an adapter for each one you need |
-| Indexers, operators, fields, constants, copy constructors, `Deconstruct` | Write an adapter |
-| `ToString`, `Equals`, `GetHashCode`, and overloads of `Dispose` | Write an adapter |
-| Setters of static properties, and of structs | Write an adapter |
-| Structs that can change | Mark them with `NativeStruct`, or write an adapter |
+| Structs that can change, and setters of structs | Mark the struct with `NativeStruct`, or write an adapter |
+| `++`, `--`, `true`, `false` and `checked` operators | Write an adapter, or export the method that does the same |
 | Members marked `Obsolete` or `Experimental` | Write an adapter if C needs them |

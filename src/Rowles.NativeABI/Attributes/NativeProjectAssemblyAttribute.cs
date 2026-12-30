@@ -15,4 +15,9 @@ internal sealed class NativeProjectAssemblyAttribute(Type anchor) : Attribute
     public string[]? Except { get; set; }
     /// <summary>Leaves out results with no ownership decision instead of failing the build. For experiments only.</summary>
     public bool SkipUndecided { get; set; }
+    /// <summary>
+    /// Exports the methods of every type that return a Task or a ValueTask too. C gets one function that starts the work,
+    /// with _start after its name, and one that takes the result, with _finish.
+    /// </summary>
+    public bool Async { get; set; }
 }

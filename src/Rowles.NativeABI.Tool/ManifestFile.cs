@@ -7,7 +7,7 @@ public static class ManifestFile
     public static string Select(string source, string version, params string[] selectors)
     {
         var manifest = Manifest.Parse(source);
-        var entries = manifest.Entries.Values.Where(e => e.Kind is "adapter" or "projection").ToArray();
+        var entries = manifest.Entries.Values.Where(e => e.Kind is "adapter" or "projection" or "constant").ToArray();
         var symbols = new HashSet<string>(StringComparer.Ordinal);
         foreach (var selector in selectors)
         {

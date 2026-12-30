@@ -209,10 +209,12 @@ public sealed class OperationTests
     {
         string guide = File.ReadAllText(Path.Combine(Repository.Root, "docs", "guide.md")).ReplaceLineEndings("\n");
         guide = guide[guide.IndexOf("\n## Asynchronous methods\n", StringComparison.Ordinal)..];
-        string Code(string language) => Regex.Match(guide, $"```{language}\n(.*?)```", RegexOptions.Singleline).Groups[1].Value.Replace("park_", "test_").Replace("PARK_", "TEST_");
+        string Code(string language, int number = 0) => Regex.Matches(guide, $"```{language}\n(.*?)```", RegexOptions.Singleline)[number].Groups[1].Value.Replace("park_", "test_").Replace("PARK_", "TEST_");
+        const string weather = "static class Weather { public static System.Threading.Tasks.Task<string> ForecastAsync(string place, System.Threading.CancellationToken cancel) => null!; }";
+        Assert.Contains("int32_t test_weather_forecast_start(", Generate(Code("csharp") + "public " + weather).Header);
         var library = Generate($$"""
-            internal static class Weather { public static System.Threading.Tasks.Task<string> ForecastAsync(string place, System.Threading.CancellationToken cancel) => null!; }
-            internal static class Adapters { {{Code("csharp").Replace("Task<", "System.Threading.Tasks.Task<").Replace("CancellationToken", "System.Threading.CancellationToken")}} }
+            internal {{weather}}
+            internal static class Adapters { {{Code("csharp", 1).Replace("Task<", "System.Threading.Tasks.Task<").Replace("CancellationToken", "System.Threading.CancellationToken")}} }
             """);
         ClientCompiler.Check(library.Header + "#include <stdio.h>\n" + Code("c") + "\nint main(void) { return (int)forecast(); }\n");
     }
@@ -314,6 +316,45 @@ public sealed class OperationTests
         Assert.DoesNotContain("timeout_ms", library.Header);
     }
 
+    /// <summary>A Task needs a decision, because waiting for it takes two functions.</summary>
+    [Fact]
+    public void AProjectionStartsTasksOnlyWhenAsked()
+    {
+        string Api(string options) => $$"""
+            [assembly: NativeProject(typeof(Pump), "test_pump"{{options}})]
+            public class Pump {
+                public System.Threading.Tasks.Task<int> FillAsync(int litres) => null!;
+                public System.Threading.Tasks.ValueTask Drain() => default;
+                public System.Threading.Tasks.Task<int[]> Levels() => null!;
+                public int Litres => 1;
+            }
+            """;
+        var plain = Generate(Api(""));
+        Assert.DoesNotContain("_start(", plain.Header);
+        Assert.DoesNotContain("test_operation", plain.Header);
+        Assert.Contains("Pump.FillAsync", Text(plain, "Skipped"));
+        var library = Generate(Api(", Async = true"));
+        foreach (var name in new[] { "test_pump_fill_start(test_pump* self, int32_t litres,", "test_pump_fill_finish(", "test_pump_drain_start(", "test_pump_drain_finish(", "test_pump_get_litres(" })
+            Assert.Contains(name, library.Header);
+        Assert.Contains("an operation cannot have the result int[]", Text(library, "Skipped"));
+        // Names that are in the lock file stay.
+        Assert.Equal(library.Lock, Generate(Api(", Async = true"), library.Lock).Lock);
+        string Pumps(GeneratedLibrary made) => string.Join("\n", made.Header.Split('\n').Where(line => line.Contains("test_pump_", StringComparison.Ordinal)));
+        Assert.Equal(Pumps(library), Pumps(Generate(Api(", Async = true"), Candidate(library, "--all"), frozen: true)));
+    }
+
+    /// <summary>The close function would pull the object from under the work.</summary>
+    [Fact]
+    public void AnObjectWithACloseFunctionCannotStartWork()
+    {
+        var library = Generate("""
+            [assembly: NativeProject(typeof(Pump), "test_pump", Async = true, ClosedBy = "test_pump_close")]
+            public class Pump { public void Close() { } public System.Threading.Tasks.Task Fill() => null!; }
+            """);
+        Assert.DoesNotContain("test_pump_fill", library.Header);
+        Assert.Contains("its object has a close function", Text(library, "Skipped"));
+    }
+
     [Theory]
     [InlineData("Async = true", "Task<int> Run(int[] numbers) => null!", "'numbers' is not a value, text, a handle or a cancellation token")]
     [InlineData("Async = true", "Task Run(ReadOnlyMemory<byte> data) => null!", "'data' is not a value")]
@@ -323,9 +364,9 @@ public sealed class OperationTests
     [InlineData("Async = true", "Task<Shed> Run() => null!", "an operation cannot have the result Shed")]
     [InlineData("Async = true", "Task<int[]> Run() => null!", "an operation cannot have the result int[]")]
     [InlineData("Async = true", "Task<Task<int>> Run() => null!", "an operation cannot have the result")]
-    [InlineData("Async = true", "ValueTask Run() => default", "Async needs a method that returns Task or Task<T>")]
-    [InlineData("Async = true", "int Run() => 1", "Async needs a method that returns Task or Task<T>")]
-    [InlineData("Async = true", "Later.Task Run() => new()", "Async needs a method that returns Task or Task<T>")]
+    [InlineData("Async = true", "ValueTask<int[]> Run() => default", "an operation cannot have the result int[]")]
+    [InlineData("Async = true", "int Run() => 1", "Async needs a method that returns a Task or a ValueTask")]
+    [InlineData("Async = true", "Later.Task Run() => new()", "Async needs a method that returns a Task or a ValueTask")]
     [InlineData("Async = true, Replaces = \"Shed.Close\"", "Task Run() => null!", "Replaces is for functions with one part")]
     [InlineData("Async = false", "Task<int> Run() => null!", "set Async = true")]
     [InlineData("Async = false", "async void Run() => await Task.Yield()", "async void")]

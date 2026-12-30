@@ -29,7 +29,7 @@ int main(void) {
     uint16_t letter = 0;
     bool flag = true;
     col_lists *lists = NULL;
-    col_list *list = NULL;
+    col_list *list = NULL, *lengths = NULL;
     col_tree *trees[2] = {NULL, NULL}, *tallest = NULL;
     col_buffer text = {NULL, 0};
 
@@ -98,6 +98,15 @@ int main(void) {
     OK(col_free(trees[0], NULL));
     CHECK(col_lists_tallest(lists, trees, 2, 1, &list, NULL) == COL_STATUS_INVALID_HANDLE);
     OK(col_free(trees[1], NULL));
+    OK(col_lists_try_split(lists, "oak and ash", COL_NTS, &list, &lengths, &flag, NULL));
+    count_is(list, 3);
+    OK(col_list_get_string(list, 1, &text, NULL));
+    TEXT(col, text, "and");
+    OK(col_list_get_int(lengths, 2, &number, NULL));
+    CHECK(flag && number == 3);
+    OK(col_free(lengths, NULL));
+    OK(col_free(list, NULL));
+
     OK(col_free(lists, NULL));
 
     ROW(bytes, byte, uint8_t, 1);

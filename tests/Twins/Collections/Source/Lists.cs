@@ -26,6 +26,13 @@ public sealed class Lists
     public int Remember(List<long> numbers) => numbers.Capacity >= numbers.Count ? numbers.Count : -1;
     public int[]? Maybe(int[]? numbers) => numbers;
 
+    public bool TrySplit(string words, out string[] parts, out int[] lengths)
+    {
+        parts = words.Split(' ');
+        lengths = [.. parts.Select(part => part.Length)];
+        return parts.Length > 1;
+    }
+
     /// <summary>Writes squares into the caller's memory.</summary>
     public void Fill(Span<int> destination)
     {

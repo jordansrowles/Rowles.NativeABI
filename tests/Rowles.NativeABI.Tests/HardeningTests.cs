@@ -41,8 +41,12 @@ public sealed class HardeningTests
         Assert.Equal(1, assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null));
     }
 
-    [Fact]
-    public void FailedTupleLeavesNoOutputsOrResources()
+    /// <summary>The last text cannot become UTF-8, when the other two results are already there.</summary>
+    [Theory]
+    [InlineData("(Ticket Ticket, string Good, string Bad) Make() => (new(), \"hello\", \"\\ud800\")")]
+    [InlineData("void Make(out Ticket ticket, out string good, out string bad) => (ticket, good, bad) = (new(), \"hello\", \"\\ud800\")")]
+    [InlineData("string Make(out Ticket ticket, out string good) { (ticket, good) = (new(), \"hello\"); return \"\\ud800\"; }")]
+    public void AFailedResultLeavesNoOutputsOrResources(string method)
     {
         var assembly = Load(Generate("""
             [assembly: NativeContract("test_pair", Owns = true)]
@@ -51,7 +55,7 @@ public sealed class HardeningTests
                 public void Dispose() => Releases++;
             }
             internal static unsafe class Probe {
-                [NativeExport("test_pair")] internal static (Ticket Ticket, string Good, string Bad) Make() => (new(), "hello", "\ud800");
+                [NativeExport("test_pair")] internal static METHOD;
                 public static bool Run() {
                     nint ticket = 0;
                     Rowles.NativeABI.Runtime.NativeBuffer good = default, bad = default;
@@ -60,7 +64,7 @@ public sealed class HardeningTests
                         Ticket.Releases == 1 && Rowles.NativeABI.Runtime.NativeHandles.Live == 0;
                 }
             }
-            """));
+            """.Replace("METHOD;", method.EndsWith('}') ? method : method + ";")));
         Assert.True((bool)assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null)!);
     }
 
@@ -77,6 +81,20 @@ public sealed class HardeningTests
             }
             """));
         assembly.GetType("Probe")!.GetMethod("Run")!.Invoke(null, null);
+    }
+
+    /// <summary>An object is the same question for the owner, whichever way it comes out.</summary>
+    [Fact]
+    public void ObjectsFromOutParametersNeedAnOwner()
+    {
+        const string api = """
+            [assembly: NativeProject(typeof(Desk), "test_desk")]
+            [NativeHandle("test_ticket")] public class Ticket : IDisposable { public void Dispose() {} }
+            public static class Desk { public static bool TryTake(int number, out Ticket? ticket) => (ticket = null) != null; }
+            """;
+        Assert.Contains(Generate(api, expected: "NABI001").Diagnostics, d => d.GetMessage(null).Contains("declare handle ownership", StringComparison.Ordinal));
+        foreach (var (owns, word) in new[] { ("true", "owned"), ("false", "borrowed") })
+            Assert.Contains($"/* {word}, nullable ticket, ticket=Out */", Generate($"[assembly: NativeContract(\"test_desk_try_take\", Owns = {owns})]\n" + api).Header);
     }
 
     [Fact]

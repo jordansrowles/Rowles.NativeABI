@@ -29,6 +29,8 @@ Attributes can go inside a library or in a separate project, and both must give 
 | `Shapes` | Structs and enums |
 | `Errors` | Every kind of exception |
 | `Callbacks` | Callbacks, progress and cancellation |
+| `Operations` | Methods that return a `Task` |
+| `Members` | Fields, constants, indexers, operators, records, and projected tasks |
 | `Inheritance` | Base types, interfaces, overloads, records and generic types |
 
 The quick tests compare the header, lock, contract hash and errors of both styles, for these libraries and for 200 that

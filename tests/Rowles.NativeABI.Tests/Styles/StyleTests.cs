@@ -46,6 +46,9 @@ public sealed class StyleTests
         });
         // Otherwise this would mostly compare empty results.
         Assert.InRange(headers.Count, size * 3 / 4, size);
+        string every = string.Concat(headers);
+        foreach (string part in new[] { "_op_addition(", "_get_item(", "_set_item(", "_new_copy(", "_to_int32(", "_to_string(", "_get_depth(", "_set_depth(", "_deconstruct(", "_start(", "_MOTTO \"", "_MOST 5" })
+            Assert.Contains(part, every);
         ClientCompiler.Check([.. headers]);
     }
 }

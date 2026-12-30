@@ -35,6 +35,9 @@ internal static class HeaderWriter
         catch (System.Xml.XmlException) { return ""; }
     }
 
+    /// <summary>What every header defines, after the name of the library.</summary>
+    internal static readonly string[] Macros = { "NATIVE_H", "API", "ASSERT", "NTS" };
+
     internal static string Write(string library, TypeMapper mapper, List<StructContract> structs, List<EnumContract> enums, List<Export> exports)
     {
         var up = library.ToUpperInvariant();

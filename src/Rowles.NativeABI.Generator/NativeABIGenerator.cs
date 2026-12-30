@@ -109,9 +109,11 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         var general = compilation.GetTypeByMetadataName("Rowles.NativeABI.Runtime.NativeStatus");
         // Without operations there is no function to wait for one, and no C name is taken for it.
         bool IsAsync(ISymbol member) => member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeExportAttribute" && a.NamedArguments.Any(x => x.Key == "Async" && x.Value.Value is true));
-        bool operations = AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false).Any(t => t.GetMembers().Any(IsAsync));
+        bool StartsTasks(AttributeData a) => (a.AttributeClass?.ToDisplayString() is "Rowles.NativeABI.Attributes.NativeProjectAttribute" or "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute")
+            && a.NamedArguments.Any(x => x.Key == "Async" && x.Value.Value is true);
+        bool operations = compilation.Assembly.GetAttributes().Any(StartsTasks) || AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false).Any(t => t.GetMembers().Any(IsAsync));
         bool Unused(ISymbol symbol) => !operations && symbol.ToDisplayString() == "Rowles.NativeABI.Runtime.NativeOperation";
-        var projected = new List<(INamedTypeSymbol Type, string Name, ImmutableHashSet<string> Members)>();
+        var projected = new List<(INamedTypeSymbol Type, string Name, ImmutableHashSet<string> Members, bool Async)>();
         var leftOut = new List<(INamedTypeSymbol Type, string Reason)>();
         // From inside a library, a whole-assembly projection also sees the types and functions that only exist for C.
         bool Marked(ISymbol symbol, params string[] names) => symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass?.ContainingAssembly, compilation.Assembly)
@@ -120,6 +122,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         // Named types come first, so the whole-assembly form only adds the rest and lifts any member filter.
         var whole = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute");
         var undecided = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute" && a.NamedArguments.Any(x => x.Key == "SkipUndecided" && x.Value.Value is true));
+        var allTasks = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute" && StartsTasks(a));
         foreach (var a in compilation.Assembly.GetAttributes().OrderBy(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute" ? 1 : 0))
         {
             if (a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAttribute")
@@ -141,7 +144,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 }
                 declared[name] = At(a);
                 handles[type] = name;
-                projected.Add((type, name, members));
+                projected.Add((type, name, members, StartsTasks(a) || allTasks));
             }
             else if (a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeStatusMapAttribute")
                 statuses.Add(new StatusRule(a, At(a)));
@@ -178,7 +181,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                         if (name == null) { leftOut.Add((type, "name clash with other types")); continue; }
                     }
                     handles[type] = name;
-                    projected.Add((type, name, null));
+                    projected.Add((type, name, null, allTasks));
                 }
             }
         }
@@ -262,7 +265,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         {
             var method = common.GetMembers(name).OfType<IMethodSymbol>().Single();
             var symbol = library + suffix;
-            var reason = ExportWriter.Build(mapper, method, null, symbol, "X:" + symbol, TypeMapper.Cs(common) + "." + name + "()", true, "written", metadata);
+            var reason = ExportWriter.Build(mapper, Callable.Method(method), null, symbol, "X:" + symbol, "written", metadata);
             if (reason != null) throw new InvalidDataException(reason);
         }
         foreach (var rule in closedBy)
@@ -284,10 +287,9 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 Fail(symbol, "expected an accessible static method", Declared(symbol, method));
                 continue;
             }
-            var target = TypeMapper.Cs(method.ContainingType) + ".@" + method.Name;
             if (async)
             {
-                var why = replacements.ContainsKey(symbol) ? "Replaces is for functions with one part" : OperationWriter.Build(mapper, method, symbol, target, exports);
+                var why = replacements.ContainsKey(symbol) ? "Replaces is for functions with one part" : OperationWriter.Build(mapper, Callable.Method(method), null, symbol, "X:" + symbol + OperationWriter.StartSuffix, "X:" + symbol + OperationWriter.FinishSuffix, "written", exports);
                 if (why != null) Fail(symbol, why, Declared(symbol, method));
                 continue;
             }
@@ -302,7 +304,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                     else Fail(symbol, "replacement does not match locked method", Declared(symbol, method));
                 }
             }
-            var reason = ExportWriter.Build(mapper, method, null, symbol, identity, target + "({0})", owns: true, "written", exports);
+            var reason = ExportWriter.Build(mapper, Callable.Method(method), null, symbol, identity, "written", exports);
             if (reason == "async" && OperationWriter.IsTask(method.ReturnType)) reason = "it returns a Task, so set Async = true to start it with one function and finish it with another";
             if (reason != null) Fail(symbol, reason, Declared(symbol, method));
         }
@@ -312,79 +314,116 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             skippedMembers.Append(TypeMapper.Cs(type) + "\t" + reason + "\n");
             Count(skipped, reason);
         }
+        var constants = new List<(INamedTypeSymbol Type, IFieldSymbol Field, string Name, string Identity, bool Chosen, Action<string, string> Skip)>();
         // Name every candidate first: locked names win, then the shortest overload takes the plain name.
-        foreach (var (type, prefix, only) in projected)
+        foreach (var (type, prefix, only, tasks) in projected)
         {
-            string Selection(ISymbol member) => member is IMethodSymbol { MethodKind: MethodKind.Constructor } ? "new" : member.Name;
+            string Selection(ISymbol member) => member is IMethodSymbol { MethodKind: MethodKind.Constructor } ? "new" : member is IPropertySymbol ? member.MetadataName : member.Name;
             if (frozen && !selection.Projects(type)) continue;
+            string Identity(string id) => TypeMapper.Cs(type) + "|" + id;
             var members = Candidates.Members(type, handles).Where(m => !IsAdapter(m.Member)).ToList();
-            var available = members.Where(m => m.Reason == null).Select(m => m.Member).Where(m => Accessors(m).Any()).ToList();
+            var available = members.Where(m => m.Reason == null).Select(m => m.Member).Where(m => m is IFieldSymbol { IsConst: true } || Callable.Parts(m).Any()).ToList();
             if (only != null)
                 foreach (var missing in only.Except(available.Select(Selection)).OrderBy(v => v, StringComparer.Ordinal))
-                    Fail(missing, members.FirstOrDefault(m => m.Reason != null && m.Id != null && (Selection(m.Member) == missing || m.Member.MetadataName == missing)).Reason ?? "no public member selected", Declared(prefix));
+                    Fail(missing, members.FirstOrDefault(m => m.Reason != null && m.Id != null && Selection(m.Member) == missing).Reason ?? "no public member selected", Declared(prefix));
+            void Skip(string id, string reason)
+            {
+                skippedMembers.Append(id + "\t" + reason + "\n");
+                Count(skipped, reason.StartsWith("type outside", StringComparison.Ordinal) ? "type outside the ABI" : reason.StartsWith("collection of", StringComparison.Ordinal) ? "collection of unsupported type"
+                    : reason.StartsWith("optional", StringComparison.Ordinal) ? "optional of unsupported type" : reason.StartsWith("tuple with", StringComparison.Ordinal) ? "tuple with unsupported part"
+                    : reason.StartsWith("members of", StringComparison.Ordinal) ? "members of a type without a handle" : reason.StartsWith("name clash", StringComparison.Ordinal) ? "name clash" : reason);
+            }
             // A frozen API or a list of names has been chosen by somebody, who knows what is not on it.
             foreach (var (member, id, reason) in members.Where(m => m.Reason != null && !frozen && (only == null || m.Id != null && only.Contains(Selection(m.Member))))
                 .OrderBy(m => m.Id, StringComparer.Ordinal).ThenBy(m => m.Reason, StringComparer.Ordinal))
             {
                 if (replacements.ContainsValue(member.ContainingType?.ToDisplayString() + "." + member.Name)) continue;
-                skippedMembers.Append(TypeMapper.Cs(type) + (id == null ? "" : "|" + id) + "\t" + reason + "\n");
-                Count(skipped, id == null ? "members of a type without a handle" : reason);
+                Skip(id == null ? TypeMapper.Cs(type) : Identity(id), reason);
                 if (id != null) considered++;
             }
-            var candidates = available.Where(m => only == null || only.Contains(Selection(m)))
-                .Where(m => frozen ? Accessors(m).Any(a => selection.Approves(TypeMapper.Cs(type) + "|" + a.Item2)) : !Replaced(m)).ToList();
+            var candidates = available.Where(m => (only == null || only.Contains(Selection(m))) && (frozen || !Replaced(m))).ToList();
 
             bool Replaced(ISymbol member)
             {
-                var key = TypeMapper.Cs(type) + "|" + member.GetDocumentationCommentId();
-                if (lockByIdentity.TryGetValue(key, out var locked))
+                if (lockByIdentity.TryGetValue(Identity(member.GetDocumentationCommentId()), out var locked))
                     return replacements.ContainsKey(locked.Symbol);
                 var name = member.ContainingType.ToDisplayString() + "." + member.Name;
                 return replacements.Any(pair => pair.Value == name &&
                     !lockByIdentity.Any(row => row.Value.Symbol == pair.Key && row.Key.StartsWith("global::", StringComparison.Ordinal)));
             }
-            foreach (var group in candidates.GroupBy(m => BaseName(prefix, m)).OrderBy(g => g.Key, StringComparer.Ordinal))
+            foreach (var group in candidates.Where(m => m is not IFieldSymbol { IsConst: true }).GroupBy(BaseName).OrderBy(g => g.Key, StringComparer.Ordinal))
             {
-                foreach (var member in group.OrderBy(m => (m as IMethodSymbol)?.Parameters.Length ?? 0).ThenBy(m => m.GetDocumentationCommentId(), StringComparer.Ordinal))
+                var parts = group.OrderBy(m => (m as IMethodSymbol)?.Parameters.Length ?? (m as IPropertySymbol)?.Parameters.Length ?? 0).ThenBy(m => m.GetDocumentationCommentId(), StringComparer.Ordinal)
+                    .SelectMany(m => Callable.Parts(m).Select(part => (Member: m, Part: part))).ToList();
+                foreach (var (member, part) in parts)
                 {
-                    foreach (var (accessor, memberId) in Accessors(member))
+                    bool starts = tasks && OperationWriter.IsTask(part.Result);
+                    // Two functions share the member, so each needs an identity.
+                    string identity = Identity(part.Id), first = identity + "=start", second = identity + "=finish";
+                    if (frozen && !(starts ? selection.Approves(first, part.Symbol) & selection.Approves(second, part.Symbol) : selection.Approves(identity, part.Symbol))) continue;
+                    considered++;
+                    bool Used(string name) => starts ? Taken(name + OperationWriter.StartSuffix) || Taken(name + OperationWriter.FinishSuffix) : Taken(name);
+                    var plain = prefix + "_" + part.Name;
+                    if (starts && plain.EndsWith("_async", StringComparison.Ordinal)) plain = plain.Substring(0, plain.Length - 6);
+                    string symbol;
+                    if (lockByIdentity.TryGetValue(starts ? first : identity, out var pinned))
+                        symbol = starts ? pinned.Symbol.Substring(0, Math.Max(0, pinned.Symbol.Length - OperationWriter.StartSuffix.Length)) : pinned.Symbol;
+                    else
                     {
-                        var identity = TypeMapper.Cs(type) + "|" + memberId;
-                        if (frozen && !selection.Approves(identity, accessor)) continue;
-                        considered++;
-                        var plain = member is IPropertySymbol && accessor.MethodKind == MethodKind.PropertySet ? prefix + "_set_" + TypeMapper.Snake(member.Name)
-                            : member is IPropertySymbol ? prefix + "_get_" + TypeMapper.Snake(member.Name) : group.Key;
-                        string symbol;
-                        if (lockByIdentity.TryGetValue(identity, out var pinned)) symbol = pinned.Symbol;
-                        else
+                        symbol = plain;
+                        // Overloads that differ only by type are all named by type; none may claim the plain name.
+                        var inputs = Overloaded(member, part);
+                        var twins = parts.Where(o => inputs != null && o.Part.Name == part.Name && Overloaded(o.Member, o.Part) is { } others && others.Select(x => x.Name).SequenceEqual(inputs.Select(x => x.Name)))
+                            .Select(o => o.Part.Inputs).ToList();
+                        if (twins.Count > 1)
+                            symbol = plain + string.Concat(inputs.Where((x, i) => twins.Any(o => !SymbolEqualityComparer.Default.Equals(o[i].Type, x.Type))).Select(x => "_" + TypeMapper.TypeName(x.Type)));
+                        if (Used(symbol)) symbol = plain + (part.Inputs.Count == 0 ? "_default" : "_with_") + string.Join("_", part.Inputs.Select(p => TypeMapper.Snake(p.Name)));
+                        if (Used(symbol)) symbol = plain + "_from_" + string.Join("_", part.Inputs.Select(p => TypeMapper.Snake(p.Type.Name.Length == 0 ? "array" : p.Type.Name)));
+                        if (Used(symbol))
                         {
-                            symbol = plain;
-                            // Overloads that differ only by type are all named by type; none may claim the plain name.
-                            var twins = group.OfType<IMethodSymbol>().Where(o => o.Parameters.Select(x => x.Name).SequenceEqual(accessor.Parameters.Select(x => x.Name))).ToList();
-                            if (member is IMethodSymbol && twins.Count > 1)
-                                symbol = plain + string.Concat(accessor.Parameters.Where((x, i) => twins.Any(o => !SymbolEqualityComparer.Default.Equals(o.Parameters[i].Type, x.Type))).Select(x => "_" + TypeName(x.Type)));
-                            if (Taken(symbol)) symbol = plain + (accessor.Parameters.Length == 0 ? "_default" : "_with_") + string.Join("_", accessor.Parameters.Select(p => TypeMapper.Snake(p.Name)));
-                            if (Taken(symbol)) symbol = plain + "_from_" + string.Join("_", accessor.Parameters.Select(p => TypeMapper.Snake(p.Type.Name.Length == 0 ? "array" : p.Type.Name)));
-                            if (Taken(symbol))
-                            {
-                                skippedMembers.Append(identity + "\tname clash with " + symbol + "\n");
-                                if (only != null) context.ReportDiagnostic(Diagnostic.Create(Duplicate, Declared(prefix, member), symbol));
-                                Count(skipped, "name clash");
-                                continue;
-                            }
+                            Skip(identity, "name clash with " + symbol);
+                            if (only != null) context.ReportDiagnostic(Diagnostic.Create(Duplicate, Declared(prefix, member), symbol));
+                            continue;
                         }
-                        // A type that this function is the first to use must not get the same name.
-                        mapper.Functions.Add(symbol);
-                        var reason = ExportWriter.Project(mapper, type, prefix, member, accessor, symbol, identity, exports);
-                        if (reason != null && (only != null || mapper.Closers.ContainsKey(symbol) || reason == "declare handle ownership" && mapper.RequireOwnership))
-                            Fail(symbol, reason, Declared(prefix, member));
-                        if (reason != null) skippedMembers.Append(identity + "\t" + reason + "\n");
-                        if (reason == null) { taken.Add(symbol); continue; }
-                        if (!taken.Contains(symbol)) mapper.Functions.Remove(symbol);
-                        Count(skipped, reason.StartsWith("type outside", StringComparison.Ordinal) ? "type outside the ABI" : reason.StartsWith("collection of", StringComparison.Ordinal) ? "collection of unsupported type" : reason.StartsWith("optional", StringComparison.Ordinal) ? "optional of unsupported type" : reason.StartsWith("tuple with", StringComparison.Ordinal) ? "tuple with unsupported part" : reason);
                     }
+                    // A type that this function is the first to use must not get the same name.
+                    mapper.Functions.Add(symbol);
+                    var reason = starts ? OperationWriter.Build(mapper, part, part.IsStatic ? null : type, symbol, first, second, "projected", exports)
+                        : ExportWriter.Project(mapper, type, member, part, symbol, identity, exports);
+                    if (reason != null && (only != null || mapper.Closers.ContainsKey(symbol) || reason == "declare handle ownership" && mapper.RequireOwnership))
+                        Fail(symbol, reason, Declared(prefix, member));
+                    if (reason == null)
+                    {
+                        if (starts) considered++;
+                        if (starts) taken.UnionWith(new[] { symbol + OperationWriter.StartSuffix, symbol + OperationWriter.FinishSuffix });
+                        else taken.Add(symbol);
+                        continue;
+                    }
+                    if (!taken.Contains(symbol)) mapper.Functions.Remove(symbol);
+                    Skip(identity, reason);
                 }
             }
+            foreach (var field in candidates.OfType<IFieldSymbol>().Where(f => f.IsConst).OrderBy(f => f.GetDocumentationCommentId(), StringComparer.Ordinal))
+            {
+                var identity = Identity(field.GetDocumentationCommentId());
+                if (frozen && !selection.Approves(identity, field)) continue;
+                considered++;
+                var name = lockByIdentity.TryGetValue(identity, out var pinned) ? pinned.Symbol : (prefix + "_" + TypeMapper.Snake(field.Name)).ToUpperInvariant();
+                constants.Add((type, field, name, identity, only != null, Skip));
+            }
+        }
+        // The members of an enum are macros as well, so the constants wait until every enum is known.
+        foreach (var (_, field, _, _, _, _) in constants) ConstantWriter.Prepare(mapper, field);
+        string shout = library.ToUpperInvariant() + "_";
+        var macros = new HashSet<string>(HeaderWriter.Macros.Select(name => shout + name).Concat(mapper.UsedEnums.SelectMany(pair =>
+            pair.Value.GetMembers().OfType<IFieldSymbol>().Select(m => (pair.Key + "_" + TypeMapper.Snake(m.Name)).ToUpperInvariant()))), StringComparer.Ordinal);
+        foreach (var (type, field, name, identity, chosen, skip) in constants)
+        {
+            // Any exception can add a status later.
+            var reason = macros.Contains(name) || name.StartsWith(shout + "STATUS_", StringComparison.Ordinal) || !lockByIdentity.ContainsKey(identity) && taken.Contains(name) ? "name clash with " + name : ConstantWriter.Write(mapper, field, name, identity, exports);
+            if (reason == null) { taken.Add(name); continue; }
+            if (chosen) Fail(name, reason, Declared(name, field));
+            skip(identity, reason);
         }
 
         if (!undecided)
@@ -499,7 +538,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
           .Append(";\n    public const string LibraryVersion = NativeHooks.LibraryVersion")
           .Append(";\n    public const string Manifest = ").Append(frozen ? "Lock" : SymbolDisplay.FormatLiteral(manifest.Text, true))
           .Append(";\n    public const string Skipped = ").Append(SymbolDisplay.FormatLiteral(skippedMembers.ToString(), true))
-          .Append(";\n    public const string Report = ").Append(SymbolDisplay.FormatLiteral("written " + exports.Count(e => e.Origin == "written") + "\nprojected " + exports.Count(e => e.Origin == "projected") + " of " + considered + " members on " + projected.Count + " types\n"
+          .Append(";\n    public const string Report = ").Append(SymbolDisplay.FormatLiteral("written " + exports.Count(e => e.Origin == "written") + "\nprojected " + exports.Count(e => e.Origin == "projected") + " of " + considered + " functions and constants on " + projected.Count + " types\n"
             + string.Concat(skipped.OrderByDescending(s => s.Value).Select(s => "skipped " + s.Value + "\t" + s.Key + "\n")), true)).Append(";\n}\n");
         context.Files["NativeABIText"] = Preamble + cs;
     }
@@ -528,17 +567,9 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         }
     }
 
-    private static string TypeName(ITypeSymbol t) => t is IArrayTypeSymbol a ? TypeName(a.ElementType) + "_array"
-        : t is INamedTypeSymbol n && n.IsGenericType ? TypeMapper.Snake(n.Name) + "_" + string.Join("_", n.TypeArguments.Select(TypeName)) : TypeMapper.Snake(t.Name);
+    private static string BaseName(ISymbol m) => m is IPropertySymbol || m is IFieldSymbol ? TypeMapper.Snake(m.MetadataName) : Callable.Parts(m).First().Name;
 
-    private static string BaseName(string prefix, ISymbol m) => prefix + "_" + (m is IMethodSymbol { MethodKind: MethodKind.Constructor } ? "new" : TypeMapper.Snake(m.Name));
-
-    private static IEnumerable<(IMethodSymbol, string)> Accessors(ISymbol member)
-    {
-        if (member is IMethodSymbol m) { yield return (m, m.GetDocumentationCommentId()); yield break; }
-        var p = (IPropertySymbol)member;
-        if (p.GetMethod?.DeclaredAccessibility == Accessibility.Public) yield return (p.GetMethod, p.GetMethod.GetDocumentationCommentId());
-        if (p.SetMethod is { IsInitOnly: false } && p.SetMethod.DeclaredAccessibility == Accessibility.Public && !p.IsStatic && p.ContainingType.IsReferenceType) yield return (p.SetMethod, p.SetMethod.GetDocumentationCommentId());
-    }
-
+    /// <summary>What tells the overloads of a member apart, or null if it cannot have any.</summary>
+    private static List<Input> Overloaded(ISymbol member, Callable part) => member is IMethodSymbol ? part.Inputs.ToList()
+        : member is IPropertySymbol { IsIndexer: true } indexer ? part.Inputs.Take(indexer.Parameters.Length).ToList() : null;
 }

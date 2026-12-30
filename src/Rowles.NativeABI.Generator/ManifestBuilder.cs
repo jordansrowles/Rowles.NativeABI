@@ -14,8 +14,8 @@ internal static class ManifestBuilder
         symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) +
         (symbol is IMethodSymbol method ? (method.IsStatic ? " static " : " instance ") + TypeMapper.Cs(method.ReturnType) : "");
 
-    internal static string Kind(IMethodSymbol method) =>
-        method.ContainingType.ToDisplayString() == "Rowles.NativeABI.Runtime.NativeCommon" ? "runtime" : "adapter";
+    internal static string Kind(ISymbol member) =>
+        member.ContainingType.ToDisplayString() == "Rowles.NativeABI.Runtime.NativeCommon" ? "runtime" : "adapter";
 
     internal static Manifest Create(string library, Manifest baseline, IEnumerable<Export> exports,
         IEnumerable<EnumContract> enums, IEnumerable<StructContract> layouts, TypeMapper mapper,
@@ -38,7 +38,8 @@ internal static class ManifestBuilder
         {
             var signature = export.CSignature;
             if (export.Symbol == library + "_free") signature = signature.Split(new[] { " | close " }, StringSplitOptions.None)[0];
-            var dependencies = new List<string>(export.Dependencies) { library + "_error" };
+            var dependencies = new List<string>(export.Dependencies);
+            if (export.Kind != "constant") dependencies.Add(library + "_error");
             if (export.Symbol == library + "_error_status") dependencies.Add(library + "_status");
             rows.Add(new ContractEntry(export.Symbol, export.Identity, signature, export.Kind, export.Target, dependencies.ToArray()));
         }

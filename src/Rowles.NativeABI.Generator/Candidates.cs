@@ -1,15 +1,14 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Rowles.NativeABI.Generator.Model;
 
 namespace Rowles.NativeABI.Generator;
 
 /// <summary>Decides which public types and members can be exported. Everything else has a reason, which the report shows.</summary>
 internal static class Candidates
 {
-    private const string DotNet = "overrides a member of .NET";
-
     /// <returns>Why a whole-assembly projection leaves the type out, or null.</returns>
     internal static string Reason(INamedTypeSymbol type, Compilation compilation)
     {
@@ -52,24 +51,15 @@ internal static class Candidates
                     continue;
                 }
                 if (!Matters(member, type, own)) continue;
-                var reason = Reason(member, type);
-                // The compiler writes some members of a record, and nobody misses those.
-                if (reason == null || !IsWrittenByCompiler(member)) yield return (member, member.GetDocumentationCommentId(), reason);
+                yield return (member, member.GetDocumentationCommentId(), Reason(member, type));
             }
         }
     }
 
     private static IEnumerable<(ISymbol, string, string)> Parts(IPropertySymbol property)
     {
-        var reason = Withdrawn(property) ?? (IsStaticVirtual(property) ? "static interface member" : property.IsIndexer ? "indexer" : null);
-        if (reason == null && property.IsOverride)
-        {
-            var first = property;
-            while (first.OverriddenProperty != null) first = first.OverriddenProperty;
-            // An override of a member of the library is already there, on its base type.
-            if (!TypeMapper.IsFramework(first.ContainingAssembly)) yield break;
-            reason = DotNet;
-        }
+        if (IsAlreadyThere(property.OverriddenProperty)) yield break;
+        var reason = Withdrawn(property) ?? (IsStaticVirtual(property) ? "static interface member" : null);
         if (reason != null)
         {
             yield return (property, property.GetDocumentationCommentId(), reason);
@@ -77,7 +67,7 @@ internal static class Candidates
         }
         yield return (property, null, null);
         if (property.SetMethod is not { DeclaredAccessibility: Accessibility.Public } setter) yield break;
-        reason = setter.IsInitOnly ? "init-only setter" : property.IsStatic ? "setter of a static property" : property.ContainingType.IsReferenceType ? null : "setter of a struct";
+        reason = setter.IsInitOnly ? "init-only setter" : property.IsStatic || property.ContainingType.IsReferenceType ? null : "setter of a struct";
         if (reason != null) yield return (property, setter.GetDocumentationCommentId(), reason);
     }
 
@@ -88,9 +78,10 @@ internal static class Candidates
         if (!(member is IMethodSymbol method)) return false;
         switch (method.MethodKind)
         {
-            case MethodKind.Constructor: return own;
+            // A struct always has one without parameters, which gives the same as no struct at all.
+            case MethodKind.Constructor: return own && !(type.IsValueType && method.IsImplicitlyDeclared);
             case MethodKind.UserDefinedOperator:
-            case MethodKind.Conversion: return true;
+            case MethodKind.Conversion: return !IsWrittenByCompiler(method);
             // The others belong to a property or an event.
             case MethodKind.Ordinary: break;
             default: return false;
@@ -99,37 +90,26 @@ internal static class Candidates
         if (!method.CanBeReferencedByName) return false;
         // The free function calls these.
         if (method.Name is "Dispose" or "DisposeAsync" && !method.IsStatic && method.Parameters.Length == 0 && type.AllInterfaces.Any(IsDisposable)) return false;
-        return !method.IsOverride || TypeMapper.IsFramework(First(method).ContainingAssembly);
+        return !IsWrittenByCompiler(method) && !IsAlreadyThere(method.OverriddenMethod);
     }
 
     private static string Reason(ISymbol member, INamedTypeSymbol type)
     {
         if (Withdrawn(member) is string withdrawn) return withdrawn;
-        if (member is IFieldSymbol field) return field.IsConst ? "constant" : "field";
+        if (member is IFieldSymbol) return null;
         if (member is IEventSymbol) return "event";
         var method = (IMethodSymbol)member;
         if (IsStaticVirtual(method)) return "static interface member";
-        if (method.MethodKind == MethodKind.Constructor)
-        {
-            if (type.IsAbstract) return "constructor of an abstract class";
-            if (type.IsValueType && method.Parameters.Length == 0) return "constructor of a struct without parameters";
-            return method.Parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, type) ? "copy constructor" : null;
-        }
-        if (method.MethodKind != MethodKind.Ordinary) return "operator";
-        if (method.IsOverride) return DotNet;
-        return method.Name switch
-        {
-            "Equals" or "GetHashCode" or "ToString" => "has the name of a member that every .NET object has",
-            "Dispose" or "DisposeAsync" => "has the name of a member that the free function calls",
-            "Deconstruct" => "deconstruction",
-            _ => null
-        };
+        if (method.MethodKind == MethodKind.Constructor) return type.IsAbstract ? "constructor of an abstract class" : null;
+        return Callable.Parts(method).Any() ? null : "operator";
     }
 
-    private static IMethodSymbol First(IMethodSymbol method)
+    /// <summary>An override of a member of the library has nothing to add, because its base type has the function already.</summary>
+    private static bool IsAlreadyThere(ISymbol overridden)
     {
-        while (method.OverriddenMethod != null) method = method.OverriddenMethod;
-        return method;
+        for (; overridden != null && !TypeMapper.IsFramework(overridden.ContainingAssembly); overridden = overridden is IMethodSymbol m ? m.OverriddenMethod : ((IPropertySymbol)overridden).OverriddenProperty)
+            if (!IsWrittenByCompiler(overridden)) return true;
+        return false;
     }
 
     private static string Withdrawn(ISymbol symbol)
@@ -148,6 +128,8 @@ internal static class Candidates
     /// <summary>C# can call a static member of an interface that types implement only through a type parameter.</summary>
     private static bool IsStaticVirtual(ISymbol member) => member.IsStatic && (member.IsAbstract || member.IsVirtual);
 
-    private static bool IsWrittenByCompiler(ISymbol member) => member.IsImplicitlyDeclared
-        || member.GetAttributes().Any(a => a.AttributeClass?.Name == "CompilerGeneratedAttribute");
+    /// <summary>The compiler writes these for a record. It also writes the methods of an extension block, but somebody asked for those.</summary>
+    private static bool IsWrittenByCompiler(ISymbol member) => !member.ContainingType.IsStatic
+        && member.Name is "ToString" or "GetHashCode" or "Equals" or "Deconstruct" or "op_Equality" or "op_Inequality"
+        && (member.IsImplicitlyDeclared || member.GetAttributes().Any(a => a.AttributeClass?.Name == "CompilerGeneratedAttribute"));
 }

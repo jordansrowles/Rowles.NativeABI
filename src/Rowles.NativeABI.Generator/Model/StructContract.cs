@@ -32,7 +32,7 @@ internal sealed class StructContract
             else { unsupported(f); continue; }
             var offset = (s.End + size - 1) / size * size;
             s.Align = Math.Max(s.Align, size);
-            s.Fields.Add((TypeMapper.Identifier(f.Name), c, f.Name, offset, size));
+            s.Fields.Add((mapper.Identifier(f.Name), c, f.Name, offset, size));
             s.End = offset + size;
         }
         s.Size = (s.End + s.Align - 1) / s.Align * s.Align;

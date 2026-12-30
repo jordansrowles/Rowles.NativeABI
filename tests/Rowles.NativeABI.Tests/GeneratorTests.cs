@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Rowles.NativeABI.Tests.Infrastructure;
+﻿using Rowles.NativeABI.Tests.Infrastructure;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
@@ -20,23 +19,7 @@ public sealed class GeneratorTests
                 [NativeExport("test_remove")] public static Bits Remove(int delete, int friend) => Bits.High;
             }
             """);
-        using var directory = new TemporaryFolder();
-        WindowsCompiler.Prepare();
-        foreach (var (compiler, language, standard) in new[] { ("cc", "c", "c11"), ("c++", "c++", "c++17") })
-        {
-            string file = Path.Combine(directory.Path, language == "c" ? "check.c" : "check.cpp");
-            File.WriteAllText(file, output.Header);
-            var start = OperatingSystem.IsWindows()
-                ? new ProcessStartInfo("cl", // NOSONAR: S4036, the developer environment decides which compiler this is.
-                    $"/nologo /std:{standard} /WX /Zs")
-                : new ProcessStartInfo(compiler, $"-x {language} -std={standard} -pedantic-errors -Werror -fsyntax-only");
-            start.Arguments += $" \"{file}\"";
-            start.RedirectStandardError = true;
-            using var process = Process.Start(start)!;
-            string errors = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            Assert.True(process.ExitCode == 0, errors);
-        }
+        ClientCompiler.Check(output.Header);
     }
 
     [Fact]

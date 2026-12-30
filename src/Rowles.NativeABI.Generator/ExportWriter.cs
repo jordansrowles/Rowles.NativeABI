@@ -15,7 +15,7 @@ internal static class ExportWriter
     internal static string Project(TypeMapper mapper, INamedTypeSymbol type, string prefix, ISymbol member, IMethodSymbol accessor, string symbol, string identity, List<Export> exports)
     {
         var declaring = TypeMapper.Cs(accessor.ContainingType);
-        var target = accessor.IsStatic ? declaring : "((" + declaring + ")receiver_)";
+        var target = accessor.IsStatic ? declaring : "((" + declaring + ")receiver__)";
         var self = accessor.IsStatic || accessor.MethodKind == MethodKind.Constructor ? null : type;
         if (accessor.IsGenericMethod) return "generic";
         if (member is IPropertySymbol p)
@@ -49,7 +49,7 @@ internal static class ExportWriter
             if (reason != null) return reason;
             s.Parameters[0].Name = "self";
             native.AddRange(s.Parameters);
-            before.Append("        var receiver_ = global::Rowles.NativeABI.Runtime.NativeHandles.Get<" + TypeMapper.Cs(self) + ">(self, \"self\");\n");
+            before.Append("        var receiver__ = global::Rowles.NativeABI.Runtime.NativeHandles.Get<" + TypeMapper.Cs(self) + ">(self, \"self\");\n");
         }
         var prepare = new StringBuilder();
         var after = new StringBuilder();
@@ -61,7 +61,10 @@ internal static class ExportWriter
             && p.NullableAnnotation != NullableAnnotation.Annotated;
         foreach (var p in method.Parameters)
         {
-            var reason = mapper.TryParameter(p, out var m);
+            var reason = mapper.TryParameter(p, p.Name, out var m);
+            bool Meets(NativeParameter made) => native.Any(other => other.Name == made.Name);
+            for (int copy = 2; reason == null && !Receiver(p) && m.Parameters.Any(Meets); copy++)
+                reason = mapper.TryParameter(p, p.Name.TrimEnd('_') + "_" + copy, out m);
             if (reason == null && Receiver(p))
             {
                 m.Parameters[0].Name = "self";
@@ -132,7 +135,7 @@ internal static class ExportWriter
         var commit = r.Prepare + prepare + r.Store + after;
         if (r.Cleanup.Length > 0)
             commit = "try { " + commit + "} catch { " + r.Cleanup + "throw; }";
-        var work = "        " + (isVoid ? "" : "var returned_ = ") + expression + ";\n        " + r.Declare + commit + "\n";
+        var work = "        " + (isVoid ? "" : "var returned__ = ") + expression + ";\n        " + r.Declare + commit + "\n";
         if (always.Length > 0) work = "        try\n        {\n" + work + "        }\n        finally { " + always + "}\n";
         if (closed != null)
             work = "        global::Rowles.NativeABI.Runtime.NativeHandles.BeginClose<" + TypeMapper.Cs(closed) + ">(" + native[0].Name + ", \"" + native[0].Name + "\");\n        bool closed__ = false;\n        try\n        {\n"
@@ -142,8 +145,8 @@ internal static class ExportWriter
         // process when the first call into the library lands in a frame with a stack cookie.
         var cs = "    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = \"" + symbol + "\", CallConvs = [typeof(global::System.Runtime.CompilerServices.CallConvCdecl)])]\n"
             + "    public static int " + symbol + "(" + csParameters + (native.Count > 0 ? ", " : "") + "nint* error)\n    {\n"
-            + "        if (error != null) *error = 0;\n        try { if (global::Rowles.NativeABI.Runtime.NativeProcess.Forked) return 14; } catch (global::System.Exception) { return 99; }\n        " + (holds ? "int mark_ = global::Rowles.NativeABI.Runtime.NativeHandles.Mark();\n        " : "") + "try { body_" + symbol + "(" + forward + "); return 0; }\n"
-            + "        catch (global::System.Exception exception_) { return global::Rowles.NativeABI.Runtime.NativeErrors.Capture(exception_, error); }\n" + (holds ? "        finally { global::Rowles.NativeABI.Runtime.NativeHandles.Unpin(mark_); }\n" : "") + "    }\n"
+            + "        if (error != null) *error = 0;\n        try { if (global::Rowles.NativeABI.Runtime.NativeProcess.Forked) return 14; } catch (global::System.Exception) { return 99; }\n        " + (holds ? "int mark__ = global::Rowles.NativeABI.Runtime.NativeHandles.Mark();\n        " : "") + "try { body_" + symbol + "(" + forward + "); return 0; }\n"
+            + "        catch (global::System.Exception exception__) { return global::Rowles.NativeABI.Runtime.NativeErrors.Capture(exception__, error); }\n" + (holds ? "        finally { global::Rowles.NativeABI.Runtime.NativeHandles.Unpin(mark__); }\n" : "") + "    }\n"
             + "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
             + "    private static void body_" + symbol + "(" + csParameters + ")\n    {\n"
             + first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + work + "    }\n";

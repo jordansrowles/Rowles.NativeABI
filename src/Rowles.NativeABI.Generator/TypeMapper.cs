@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Rowles.NativeABI.Generator.Model;
 
@@ -227,23 +228,23 @@ internal sealed class TypeMapper
         StructContract.Create(_structs[type].Name, (INamedTypeSymbol)type, true, this, _ => { })
             .Fields.Select(field => ", " + (field.Offset + field.Size)));
 
-    public string TryParameter(IParameterSymbol p, out Marshalled m)
+    /// <param name="rawName">The C# name, or another one if two parameters would have the same name in C.</param>
+    public string TryParameter(IParameterSymbol p, string rawName, out Marshalled m)
     {
         m = null;
         if (p.RefKind == RefKind.In && _structs.TryGetValue(p.Type, out var st))
         {
             Dependencies.Add(st.Name);
-            var n0 = Identifier(p.Name);
-            m = new Marshalled { Argument = "v_" + n0 };
+            var n0 = Identifier(rawName);
+            m = new Marshalled { Argument = "v__" + n0 };
             m.Parameters.Add(new NativeParameter { CType = "const " + st.Name + "*", CsType = Cs(p.Type) + "*", Name = n0 });
             // Sized structs start with their own size, so old callers keep working when fields are appended.
             m.Before = st.Sized
-                ? "var v_" + n0 + " = global::Rowles.NativeABI.Runtime.NativeMarshal.ReadSized<" + Cs(p.Type) + ">(" + n0 + Boundaries(p.Type) + ");"
-                : "if (" + n0 + " == null) throw new global::System.ArgumentNullException(\"" + n0 + "\"); var v_" + n0 + " = *" + n0 + ";";
+                ? "var v__" + n0 + " = global::Rowles.NativeABI.Runtime.NativeMarshal.ReadSized<" + Cs(p.Type) + ">(" + n0 + Boundaries(p.Type) + ");"
+                : "if (" + n0 + " == null) throw new global::System.ArgumentNullException(\"" + n0 + "\"); var v__" + n0 + " = *" + n0 + ";";
             return null;
         }
-        var name = Snake(p.Name);
-        if (IsKeyword(name)) name += "_";
+        var name = Identifier(rawName);
         if ((p.RefKind == RefKind.Ref || p.RefKind == RefKind.Out) && TryPlain(p.Type, out var c, out var cs)
             && p.Type.SpecialType != SpecialType.System_IntPtr)
         {
@@ -254,21 +255,21 @@ internal sealed class TypeMapper
                 if (input) return "progress must be an out parameter";
                 m = new Marshalled
                 {
-                    First = $"if ({name} == null) throw new global::System.ArgumentNullException(nameof({name})); *{name} = default; {Cs(p.Type)} v_{name} = default;",
-                    Argument = "out v_" + name,
-                    Always = "*" + name + " = " + FromManaged(p.Type, "v_" + name) + "; "
+                    First = $"if ({name} == null) throw new global::System.ArgumentNullException(nameof({name})); *{name} = default; {Cs(p.Type)} v__{name} = default;",
+                    Argument = "out v__" + name,
+                    Always = "*" + name + " = " + FromManaged(p.Type, "v__" + name) + "; "
                 };
                 m.Parameters.Add(new NativeParameter { CType = c + "*", CsType = cs + "*", Name = name });
                 return null;
             }
-            var local = "v_" + name;
+            var local = "v__" + name;
             m = new Marshalled
             {
                 Before = $"if ({name} == null) throw new global::System.ArgumentNullException(nameof({name})); "
                     + Cs(p.Type) + " " + local + (input ? " = " + ToManaged(p.Type, "(*" + name + ")") : "") + ";",
                 Argument = (input ? "ref " : "out ") + local,
-                Prepare = "var converted_" + name + " = " + FromManaged(p.Type, local) + "; ",
-                After = "*" + name + " = converted_" + name + "; "
+                Prepare = "var converted__" + name + " = " + FromManaged(p.Type, local) + "; ",
+                After = "*" + name + " = converted__" + name + "; "
             };
             m.Parameters.Add(new NativeParameter { CType = c + "*", CsType = cs + "*", Name = name });
             return null;
@@ -285,7 +286,7 @@ internal sealed class TypeMapper
                 if (item.RefKind != RefKind.None || !TryPlain(item.Type, out c, out cs)) return "callback parameter";
                 native.Add(cs);
                 cTypes.Add(c);
-                var local = "callback_" + arguments.Count;
+                var local = "callback__" + arguments.Count;
                 arguments.Add(local);
                 values.Add(FromManaged(item.Type, local));
             }
@@ -304,14 +305,12 @@ internal sealed class TypeMapper
             return null;
         }
         if (p.RefKind != RefKind.None) return "passed by reference";
-        return TryParameter(p.Type, p.Name, p.NullableAnnotation == NullableAnnotation.Annotated, out m);
+        return TryParameter(p.Type, rawName, p.NullableAnnotation == NullableAnnotation.Annotated, out m);
     }
 
     public string TryParameter(ITypeSymbol t, string rawName, bool nullable, out Marshalled m)
     {
-        var name = Snake(rawName);
-        if (name.Length == 0) name = "unused";
-        if (IsKeyword(name)) name += "_";
+        var name = Identifier(rawName);
         m = new Marshalled();
         if (TryPlain(t, out var c, out var cs))
         {
@@ -381,7 +380,7 @@ internal sealed class TypeMapper
             {
                 var array = "global::Rowles.NativeABI.Runtime.NativeMarshal." + helper + (helper == "Strings" ? "" : "<" + Cs(element) + ">") + arguments;
                 if (helper == "Enums")
-                    array = "global::System.Array.ConvertAll(global::Rowles.NativeABI.Runtime.NativeMarshal.Values<" + elementCs + ">" + arguments + ", static item_ => " + ToManaged(element, "item_") + ")";
+                    array = "global::System.Array.ConvertAll(global::Rowles.NativeABI.Runtime.NativeMarshal.Values<" + elementCs + ">" + arguments + ", static item__ => " + ToManaged(element, "item__") + ")";
                 m.Argument = shape == "list" ? "new global::System.Collections.Generic.List<" + Cs(element) + ">(" + array + ")"
                     : shape == "set" ? "new global::System.Collections.Generic.HashSet<" + Cs(element) + ">(" + array + ")" : array;
                 if (nullable) m.Argument = "(" + name + " == null && " + name + "_count == 0 ? null : " + m.Argument + ")";
@@ -405,14 +404,23 @@ internal sealed class TypeMapper
         if (t.IsTupleType && t is INamedTypeSymbol tuple)
         {
             // Each part of a tuple becomes a result of its own, under its own name.
+            var parts = r;
             foreach (var part in tuple.TupleElements)
             {
-                var reason = TryOut(part.Type, owns, Free(Identifier(part.Name)), "returned_.@" + part.Name, r);
-                if (reason != null) return "tuple with " + reason;
+                for (int copy = 1; ; copy++)
+                {
+                    var one = new MarshalledReturn();
+                    var name = Free(Identifier(part.Name));
+                    var reason = TryOut(part.Type, owns, copy == 1 ? name : name.TrimEnd('_') + "_" + copy, "returned__.@" + part.Name, one);
+                    if (reason != null) return "tuple with " + reason;
+                    if (one.Parameters.Any(x => taken.Contains(x.Name) || parts.Parameters.Any(y => y.Name == x.Name))) continue;
+                    parts.Add(one);
+                    break;
+                }
             }
             return null;
         }
-        return TryOut(t, owns, taken.Contains("result") ? "result_value" : "result", "returned_", r);
+        return TryOut(t, owns, taken.Contains("result") ? "result_value" : "result", "returned__", r);
     }
 
     private string TryOut(ITypeSymbol t, bool owns, string name, string value, MarshalledReturn made)
@@ -422,7 +430,7 @@ internal sealed class TypeMapper
             if (cType == Prefix + "buffer") Dependencies.Add(cType);
             made.Parameters.Add(new NativeParameter { CType = cType + "*", CsType = csType + "*", Name = n });
             made.Check += "if (" + n + " == null) throw new global::System.ArgumentNullException(\"" + n + "\"); ";
-            var staged = "staged_" + n;
+            var staged = "staged__" + n;
             made.Declare += csType + " " + staged + " = default; ";
             made.Prepare += staged + " = " + store + "; ";
             made.Store += "*" + n + " = " + staged + "; ";
@@ -473,7 +481,7 @@ internal sealed class TypeMapper
                 return null;
             }
             if (element.TypeKind == TypeKind.Enum && t is IArrayTypeSymbol && TryPlain(element, out _, out _))
-                value = "(" + value + " == null ? null : global::System.Array.ConvertAll(" + value + ", static item_ => " + FromManaged(element, "item_") + "))";
+                value = "(" + value + " == null ? null : global::System.Array.ConvertAll(" + value + ", static item__ => " + FromManaged(element, "item__") + "))";
             else if (element.TypeKind == TypeKind.Enum || element.SpecialType == SpecialType.System_IntPtr || !(TryPlain(element, out _, out _) || element.SpecialType == SpecialType.System_String || TryHandle(element, out _)))
                 return "collection of " + element.ToDisplayString();
             if (TryPlain(element, out var itemType, out _)) made.Elements.Add(name + " list of " + itemType);
@@ -486,9 +494,9 @@ internal sealed class TypeMapper
             made.Handle = true;
             if (owns)
             {
-                made.Declare += "bool attempted_" + name + " = false; ";
-                made.Prepare += "attempted_" + name + " = true; ";
-                made.Cleanup += "if (!attempted_" + name + ") global::Rowles.NativeABI.Runtime.NativeHandles.Discard(" + value + "); ";
+                made.Declare += "bool attempted__" + name + " = false; ";
+                made.Prepare += "attempted__" + name + " = true; ";
+                made.Cleanup += "if (!attempted__" + name + ") global::Rowles.NativeABI.Runtime.NativeHandles.Discard(" + value + "); ";
             }
             Out(c + "*", "nint", name, "global::Rowles.NativeABI.Runtime.NativeHandles.Add(" + value + ", " + (owns ? "true" : "false") + ")");
             return null;
@@ -515,11 +523,26 @@ internal sealed class TypeMapper
 
     private static bool IsLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
 
-    public static string Identifier(string raw)
+    /// <summary>A C name for a parameter, result or field. It never has two underscores in a row, so the generated C# uses those for its own names.</summary>
+    public string Identifier(string raw)
     {
-        var name = Snake(raw);
-        return IsKeyword(name) ? name + "_" : name;
+        var name = string.Concat(Snake(raw).Select(c => c < 128 ? c.ToString() : "u" + ((int)c).ToString("x4")));
+        if (name.Length == 0 || name == "_") return "unused";
+        if (!IsLetter(name[0])) name = "n" + name;
+        // Inside a declaration, a parameter with the name of a type hides that type from the parameters after it.
+        return IsKeyword(name) || s_standardNames.IsMatch(name) || name.StartsWith(Prefix, StringComparison.Ordinal) ? name + (name.EndsWith("_", StringComparison.Ordinal) ? "2" : "_") : name;
     }
 
-    private static bool IsKeyword(string n) => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(n) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None || Array.IndexOf(new[] { "delete", "friend", "virtual", "alignas", "alignof", "and", "and_eq", "asm", "bitand", "bitor", "catch", "char16_t", "char32_t", "compl", "const_cast", "constexpr", "decltype", "dynamic_cast", "export", "mutable", "noexcept", "not", "not_eq", "nullptr", "or", "or_eq", "protected", "reinterpret_cast", "static_assert", "static_cast", "thread_local", "throw", "try", "typeid", "typename", "using", "wchar_t", "xor", "xor_eq", "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long", "register", "restrict", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while", "result", "error", "self", "checked", "ref", "out", "in", "is", "as", "params", "object", "string", "operator", "event", "lock", "base", "this", "null", "namespace", "new", "class", "bool", "true", "false", "template", "internal", "private", "public", "explicit", "implicit", "fixed", "byte" }, n) >= 0;
+    private static readonly Regex s_standardNames = new Regex("^(u?int((_least|_fast)?(8|16|32|64)|ptr|max)|s?size|ptrdiff|wchar|wint|max_align|nullptr|char(8|16|32))_t$", RegexOptions.CultureInvariant);
+
+    // Keywords of C and C++, words that this library uses, and lowercase macros from system headers.
+    private static readonly HashSet<string> s_words = new HashSet<string>((
+        "alignas alignof and and_eq asm auto bitand bitor bool break case catch char class co_await co_return co_yield compl concept const const_cast consteval constexpr " +
+        "constinit continue decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new " +
+        "noexcept not not_eq nullptr operator or or_eq private protected public register reinterpret_cast requires restrict return short signed sizeof static static_assert " +
+        "static_cast struct switch template this thread_local throw true try typedef typeid typename typeof typeof_unqual union unsigned using virtual void volatile while xor xor_eq " +
+        "result error self checked ref out in is as params object string event lock base null internal implicit fixed byte " +
+        "assert cdecl complex errno far hyper imaginary interface linux near noreturn null offsetof pascal small stderr stdin stdout unix").Split(' '), StringComparer.Ordinal);
+
+    private static bool IsKeyword(string n) => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(n) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None || s_words.Contains(n);
 }

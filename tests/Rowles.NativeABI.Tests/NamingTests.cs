@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using Rowles.NativeABI.Tests.Infrastructure;
 using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
 
 namespace Rowles.NativeABI.Tests;
@@ -121,5 +122,70 @@ public sealed class NamingTests
         Assert.Contains($"projected {exported} of {exported + omitted} members", Text(library, "Report"));
         Assert.Equal(1, omitted);
         Assert.All(skipped.Split('\n', StringSplitOptions.RemoveEmptyEntries), line => Assert.Contains("\tname clash with test_park_feed", line));
+    }
+
+    /// <summary>Any legal C# name must work as a parameter, a result and a field in C and C++.</summary>
+    [Fact]
+    public void AwkwardNamesCompileInCAndCpp()
+    {
+        // Types, keywords and macros of C and C++, words that some platforms define, and words that the generated code uses.
+        string[] names = ["int32T", "sizeT", "uintptrT", "wcharT", "ptrdiffT", "maxAlignT", "concept", "requires", "co_await", "co_yield", "consteval", "constinit",
+            "char8_t", "delete", "register", "restrict", "typeof_", "asm", "errno", "assert", "stdin", "stdout", "linux", "unix", "small", "near", "far", "hyper",
+            "@interface", "pascal", "cdecl", "complex", "noreturn", "@bool", "@true", "NULL", "EOF", "nullptr", "self", "handle", "error", "result", "mark", "exception",
+            "testStatus", "testError", "test_free", "testObject", "returned", "receiver", "closed", "größe", "naïve", "_", "__", "len", "count"];
+        var code = new System.Text.StringBuilder("""
+            [assembly: NativeProject(typeof(Api), "test_api")]
+            public sealed class Api {
+            """);
+        for (int i = 0; i < names.Length; i++)
+        {
+            string name = names[i];
+            code.Append($"public int Take{i}(int {name}, nuint after, string text) => {name};\n");
+            code.Append($"public string Read{i}(string {name}, int[] after) => {name};\n");
+            code.Append($"public static void Store{i}(out long {name}) => {name} = 1;\n");
+            code.Append($"public (int {name}, string Other) Both{i}(int[] {name}) => (1, \"\");\n");
+        }
+        for (int i = 0; i < names.Length; i++)
+            if (names[i].Trim('_').Length != 0)
+                code.Append($"[NativeExport(\"test_use{i}\")] internal static void Use{i}(in Fields{i} fields) {{}}\n[NativeStruct(\"test_fields{i}\")] internal struct Fields{i} {{ public uint {names[i]}; public int Next; }}\n");
+        var library = Generate(code.Append('}').ToString());
+        Assert.Equal("", Text(library, "Skipped"));
+        ClientCompiler.Check(library.Header);
+    }
+
+    /// <summary>One C# parameter can become two in C, and C names have no capital letters, so different names can meet.</summary>
+    [Theory]
+    [InlineData("string name, int nameLen", "const char* name, size_t name_len, int32_t name_len_2")]
+    [InlineData("int[] items, int itemsCount", "const int32_t* items, size_t items_count, int32_t items_count_2")]
+    [InlineData("int nameLen, string name", "int32_t name_len, const char* name_2, size_t name_2_len")]
+    [InlineData("int Value, int value", "int32_t value, int32_t value_2")]
+    [InlineData("int vCount, ref int count", "int32_t v_count, int32_t* count")]
+    [InlineData("TimeSpan wait, long waitUs", "int64_t wait_us, int64_t wait_us_2")]
+    [InlineData("int error, int error_", "int32_t error_, int32_t error_2")]
+    [InlineData("[NativeSynchronous] Action<int> visit, nint visitContext", "void (*visit)(void*, int32_t), void* visit_context, void* visit_context_2")]
+    public void ParametersThatMeetInCGetTheirOwnNames(string parameters, string expected)
+    {
+        var library = Generate("[assembly: NativeProject(typeof(Api), \"test_api\")] public static class Api { public static int Run(" + parameters + ") => 4; }");
+        Assert.Contains($"test_api_run({expected}, int32_t* result, test_error** error)", library.Header);
+        ClientCompiler.Check(library.Header);
+    }
+
+    [Fact]
+    public void TupleItemsThatMeetInCGetTheirOwnNames()
+    {
+        var library = Generate("""
+            [assembly: NativeProject(typeof(Api), "test_api")]
+            public static class Api { public static (int? Size, bool HasSize, TimeSpan Wait, long WaitUs) Run(int size) => (size, true, default, 2); }
+            """);
+        Assert.Contains("test_api_run(int32_t size, int32_t* result_size, bool* has_result_size, bool* has_size, int64_t* wait_us, int64_t* wait_us_2, test_error** error)", library.Header);
+        ClientCompiler.Check(library.Header);
+    }
+
+    /// <summary>A program can use two libraries.</summary>
+    [Fact]
+    public void HeadersCanBeIncludedTogether()
+    {
+        string first = Generate(Api).Header, second = first.Replace("test_", "other_", StringComparison.Ordinal).Replace("TEST_", "OTHER_", StringComparison.Ordinal);
+        ClientCompiler.Check(first + second, second + first, first + first);
     }
 }

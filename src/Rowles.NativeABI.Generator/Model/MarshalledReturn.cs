@@ -13,4 +13,16 @@ internal sealed class MarshalledReturn
     public string Cleanup = "";
     public string Store = "";       // statement storing "value" into the out parameters
     public string Check = "";       // null checks on the out parameters
+
+    public void Add(MarshalledReturn part)
+    {
+        Parameters.AddRange(part.Parameters);
+        Elements.AddRange(part.Elements);
+        Handle |= part.Handle;
+        Declare += part.Declare;
+        Prepare += part.Prepare;
+        Cleanup += part.Cleanup;
+        Store += part.Store;
+        Check += part.Check;
+    }
 }

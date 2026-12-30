@@ -15,6 +15,8 @@ internal sealed class TypeMapper
     private readonly Dictionary<ITypeSymbol, (string Name, bool Sized)> _structs;
     public readonly SortedDictionary<string, INamedTypeSymbol> UsedEnums = new SortedDictionary<string, INamedTypeSymbol>(StringComparer.Ordinal);
     public readonly Dictionary<string, (bool? Owns, string Meaning)> Contracts = new Dictionary<string, (bool?, string)>();
+    /// <summary>The types that each close function must accept.</summary>
+    public readonly Dictionary<string, List<INamedTypeSymbol>> Closers = new Dictionary<string, List<INamedTypeSymbol>>(StringComparer.Ordinal);
     public bool RequireOwnership;
     /// <summary>A word left out of C type names.</summary>
     public string Strip;

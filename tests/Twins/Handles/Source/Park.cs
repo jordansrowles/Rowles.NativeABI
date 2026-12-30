@@ -3,11 +3,12 @@ namespace Parks.Handles;
 /// <summary>Counts what is open, to show when things are really disposed.</summary>
 public static class Counts
 {
-    internal static int s_parks, s_gates, s_feeders;
+    internal static int s_parks, s_gates, s_feeders, s_sheds;
 
     public static int Parks => Volatile.Read(ref s_parks);
     public static int Gates => Volatile.Read(ref s_gates);
     public static int Feeders => Volatile.Read(ref s_feeders);
+    public static int Sheds => Volatile.Read(ref s_sheds);
 }
 
 /// <summary>A park. It must be closed with its own function.</summary>
@@ -85,6 +86,27 @@ public sealed class Gate : IDisposable
 public sealed class Ticket(int price)
 {
     public int Price => price;
+}
+
+/// <summary>A shed, which can refuse to close.</summary>
+public sealed class Shed : IDisposable
+{
+    private int _closed;
+
+    public Shed() => Interlocked.Increment(ref Counts.s_sheds);
+    public int Rakes { get; set; }
+
+    /// <summary>Closes the shed. Fails while there are rakes in it.</summary>
+    public void Close()
+    {
+        if (Rakes > 0) throw new InvalidOperationException("Take the rakes out first.");
+        Dispose();
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _closed, 1) == 0) Interlocked.Decrement(ref Counts.s_sheds);
+    }
 }
 
 /// <summary>Can only be disposed asynchronously.</summary>

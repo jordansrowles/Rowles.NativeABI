@@ -16,6 +16,7 @@ int main(void) {
     hnd_gate *main_gate = NULL, *own_gate = NULL;
     hnd_ticket *dear = NULL, *cheap = NULL, *found = NULL;
     hnd_feeder *feeder = NULL;
+    hnd_shed *shed = NULL;
     hnd_object *anything = NULL;
     hnd_error *error = NULL;
     hnd_buffer text = {NULL, 0};
@@ -77,6 +78,19 @@ int main(void) {
     OK(hnd_free(error, NULL));
     OK(hnd_park_close(park, NULL));
     counts(0, 0, 0);
+
+    /* The shed closes with one of its own methods, which can fail. Then it stays open. */
+    OK(hnd_shed_new(&shed, NULL));
+    OK(hnd_shed_set_rakes(shed, 2, NULL));
+    CHECK(hnd_free(shed, NULL) == HND_STATUS_INVALID_STATE);
+    CHECK(hnd_shed_close(shed, NULL) == HND_STATUS_INVALID_STATE);
+    OK(hnd_shed_get_rakes(shed, &price, NULL));
+    CHECK(price == 2);
+    OK(hnd_shed_set_rakes(shed, 0, NULL));
+    OK(hnd_shed_close(shed, NULL));
+    OK(hnd_counts_get_sheds(&price, NULL));
+    CHECK(price == 0);
+    CHECK(hnd_shed_close(shed, NULL) == HND_STATUS_INVALID_HANDLE);
     CHECK(hnd_park_close(park, NULL) == HND_STATUS_INVALID_HANDLE);
 
     FINISH(hnd);

@@ -86,6 +86,27 @@ internal static class NativeHandles
         catch (Exception) { } // Preserve the marshalling failure.
     }
 
+    /// <summary>Lets one call close an owned handle. EndClose must follow.</summary>
+    public static void BeginClose<T>(nint handle, string name)
+    {
+        if (handle == 0) throw new ArgumentNullException(name);
+        lock (Gate)
+        {
+            if (!Entries.TryGetValue(handle, out var entry) || entry.Target is not T)
+                throw new NativeHandleException($"'{name}' is not an open handle of the required type.");
+            if (!entry.Owns) throw new InvalidOperationException("Something else owns this object. Free the handle instead.");
+            if (entry.Closing) throw new InvalidOperationException("Another call is closing this handle.");
+            entry.Closing = true;
+        }
+    }
+
+    /// <summary>Releases the handle, or keeps it open if closing failed so that the caller can try again.</summary>
+    public static void EndClose(nint handle, bool closed)
+    {
+        if (closed) Release(handle, dispose: true);
+        else lock (Gate) Entries[handle].Closing = false;
+    }
+
     public static void Release(nint handle, bool dispose, bool checkClose = false)
     {
         if (handle == 0) return;

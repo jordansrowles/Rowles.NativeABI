@@ -46,7 +46,7 @@ internal static class ManifestBuilder
     }
 
     /// <summary>The generated ClosedBy switch matches in this way, and takes the first rule that fits.</summary>
-    private static bool IsOrInherits(ITypeSymbol type, ITypeSymbol closed)
+    internal static bool IsOrInherits(ITypeSymbol type, ITypeSymbol closed)
     {
         for (var t = type; t != null; t = t.BaseType)
             if (SymbolEqualityComparer.Default.Equals(t, closed)) return true;

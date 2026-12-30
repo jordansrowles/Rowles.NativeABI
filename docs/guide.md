@@ -202,7 +202,8 @@ If a result can be disposed, the build asks who owns it:
 - Free borrowed handles too. That only lets go of the handle. Do not use one after its owner has gone.
 - Freeing a handle during a call on another thread closes it to new calls. The object is disposed when the last call
   ends, so a failure to dispose it then cannot be reported.
-- `ClosedBy = "park_close"` on `NativeProject` makes one function the only way to release a type.
+- `ClosedBy = "park_shed_close"` on `NativeProject` makes one function the only way to release a type. Use it when
+  closing can fail or needs an argument. See [close functions](#close-functions).
 - A list holds a copy of the items and never disposes them. A list of disposable items needs `Owns = false` and
   something else that owns them.
 - A type that only has `DisposeAsync` is released by waiting for it.
@@ -210,6 +211,28 @@ If a result can be disposed, the build asks who owns it:
   other.
 
 `park_live_handles` counts what is still open, which is useful in tests.
+
+### Close functions
+
+`ClosedBy` can name a method of the type, or an adapter that takes the object first:
+
+```csharp
+[assembly: NativeProject(typeof(Shed), "park_shed", ClosedBy = "park_shed_close")]
+
+public sealed class Shed : IDisposable
+{
+    public int Rakes { get; set; }
+    public void Close() { if (Rakes > 0) throw new InvalidOperationException("Take the rakes out first."); }
+    public void Dispose() { }
+}
+```
+
+`park_free` refuses a shed that the caller owns, and names the function to use. `park_shed_close` runs the method and
+then releases the handle. If the method throws, the handle stays open and the caller can try again. A borrowed shed is
+the other way round: `park_free` lets go of it and `park_shed_close` refuses.
+
+An adapter can take the handle as an `nint` instead. It then has to release the handle itself, with
+`NativeHandles.Release(handle, dispose: true)`.
 
 ## How values cross
 

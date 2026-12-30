@@ -221,6 +221,11 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             var reason = ExportWriter.Build(mapper, method, null, symbol, "X:" + symbol, TypeMapper.Cs(common) + "." + name + "()", true, "written", metadata);
             if (reason != null) throw new InvalidDataException(reason);
         }
+        foreach (var rule in closedBy)
+        {
+            if (!mapper.Closers.TryGetValue(rule.Function, out var types)) mapper.Closers[rule.Function] = types = new List<INamedTypeSymbol>();
+            types.Add(rule.Type);
+        }
         if (frozen)
         {
             foreach (var item in metadata)
@@ -308,7 +313,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                             }
                         }
                         var reason = ExportWriter.Project(mapper, type, prefix, member, accessor, symbol, identity, exports);
-                        if (reason != null && (only != null || reason == "declare handle ownership" && mapper.RequireOwnership))
+                        if (reason != null && (only != null || mapper.Closers.ContainsKey(symbol) || reason == "declare handle ownership" && mapper.RequireOwnership))
                             context.ReportDiagnostic(Diagnostic.Create(Unsupported, null, symbol, reason));
                         if (reason != null) skippedMembers.Append(identity + "\t" + reason + "\n");
                         if (reason == null) taken.Add(symbol); else Count(skipped, reason.StartsWith("type outside", StringComparison.Ordinal) ? "type outside the ABI" : reason.StartsWith("collection of", StringComparison.Ordinal) ? "collection of unsupported type" : reason.StartsWith("optional", StringComparison.Ordinal) ? "optional of unsupported type" : reason.StartsWith("tuple with", StringComparison.Ordinal) ? "tuple with unsupported part" : reason);
@@ -353,10 +358,19 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         }
         var candidatesByName = frozen || baseline == null ? exports.AsEnumerable() : exports.Concat(metadata);
         var byIdentity = candidatesByName.GroupBy(e => e.Identity).ToDictionary(g => g.Key, g => g.First());
+        // A program cannot hold a handle to a type that is not in the lock, so a close rule for one changes nothing for it.
+        bool OnlyClosesNewTypes(string before, string after)
+        {
+            var old = before.Split(new[] { " | close " }, StringSplitOptions.None);
+            var added = after.Split(new[] { " | close " }, StringSplitOptions.None).Except(old).ToList();
+            return !old.Except(after.Split(new[] { " | close " }, StringSplitOptions.None)).Any() && closedBy
+                .Where(rule => added.Contains(TypeMapper.Cs(rule.Type) + "=" + rule.Function))
+                .All(rule => !lockByIdentity.Values.Any(row => row.Signature.Contains(handles[rule.Type] + "*")));
+        }
         foreach (var l in lockByIdentity.Where(x => !x.Key.StartsWith("T:", StringComparison.Ordinal) && !x.Key.StartsWith("S:", StringComparison.Ordinal)).OrderBy(l => l.Value.Symbol, StringComparer.Ordinal))
         {
             if (!byIdentity.TryGetValue(l.Key, out var e)) context.ReportDiagnostic(Diagnostic.Create(Removed, null, l.Value.Symbol, l.Key));
-            else if (e.CSignature != l.Value.Signature) context.ReportDiagnostic(Diagnostic.Create(Changed, null, e.Symbol, l.Value.Signature, e.CSignature));
+            else if (e.CSignature != l.Value.Signature && !(e.Symbol == library + "_free" && OnlyClosesNewTypes(l.Value.Signature, e.CSignature))) context.ReportDiagnostic(Diagnostic.Create(Changed, null, e.Symbol, l.Value.Signature, e.CSignature));
         }
         var added = exports.Where(e => !lockByIdentity.ContainsKey(e.Identity)).ToList();
         if (lockByIdentity.Count > 0 && added.Count > 0) context.ReportDiagnostic(Diagnostic.Create(Added, null, added.Count, added[0].Symbol));

@@ -9,13 +9,14 @@ hnd_cancel_trigger	X:hnd_cancel_trigger	int32_t hnd_cancel_trigger(hnd_cancel* c
 hnd_counts_get_feeders	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Feeders	int32_t hnd_counts_get_feeders(int32_t* result, hnd_error** error)
 hnd_counts_get_gates	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Gates	int32_t hnd_counts_get_gates(int32_t* result, hnd_error** error)
 hnd_counts_get_parks	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Parks	int32_t hnd_counts_get_parks(int32_t* result, hnd_error** error)
+hnd_counts_get_sheds	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Sheds	int32_t hnd_counts_get_sheds(int32_t* result, hnd_error** error)
 hnd_error_detail	X:hnd_error_detail	int32_t hnd_error_detail(hnd_error* failure, hnd_buffer* result, hnd_error** error) | failure=required, required result
 hnd_error_message	X:hnd_error_message	int32_t hnd_error_message(hnd_error* failure, hnd_buffer* result, hnd_error** error) | failure=required, required result
 hnd_error_status	X:hnd_error_status	int32_t hnd_error_status(hnd_error* failure, hnd_status* result, hnd_error** error) | failure=required
 hnd_feeder_get_portions	global::Parks.Handles.Feeder|M:Parks.Handles.Feeder.get_Portions	int32_t hnd_feeder_get_portions(hnd_feeder* self, int32_t* result, hnd_error** error)
 hnd_feeder_new	global::Parks.Handles.Feeder|M:Parks.Handles.Feeder.#ctor	int32_t hnd_feeder_new(hnd_feeder** result, hnd_error** error) | owned
 hnd_feeder_set_portions	global::Parks.Handles.Feeder|M:Parks.Handles.Feeder.set_Portions(System.Int32)	int32_t hnd_feeder_set_portions(hnd_feeder* self, int32_t value, hnd_error** error)
-hnd_free	X:hnd_free	int32_t hnd_free(void* handle, hnd_error** error) | close global::Parks.Handles.Park=hnd_park_close
+hnd_free	X:hnd_free	int32_t hnd_free(void* handle, hnd_error** error) | close global::Parks.Handles.Park=hnd_park_close | close global::Parks.Handles.Shed=hnd_shed_close
 hnd_gate_get_label	global::Parks.Handles.Gate|M:Parks.Handles.Gate.get_Label	int32_t hnd_gate_get_label(hnd_gate* self, hnd_buffer* result, hnd_error** error) | required result
 hnd_gate_hold	global::Parks.Handles.Gate|M:Parks.Handles.Gate.Hold(System.Int32)	int32_t hnd_gate_hold(hnd_gate* self, int32_t milliseconds, hnd_buffer* result, hnd_error** error) | required result
 hnd_gate_new	global::Parks.Handles.Gate|M:Parks.Handles.Gate.#ctor(System.String)	int32_t hnd_gate_new(const char* label, size_t label_len, hnd_gate** result, hnd_error** error) | owned, label=required
@@ -59,5 +60,9 @@ hnd_park_open_gate	global::Parks.Handles.Park|M:Parks.Handles.Park.OpenGate(Syst
 hnd_park_sell	global::Parks.Handles.Park|M:Parks.Handles.Park.Sell(System.Int32)	int32_t hnd_park_sell(hnd_park* self, int32_t price, hnd_ticket** result, hnd_error** error) | required result
 hnd_park_set_anything	global::Parks.Handles.Park|M:Parks.Handles.Park.set_Anything(System.Object)	int32_t hnd_park_set_anything(hnd_park* self, hnd_object* value, hnd_error** error) | value=optional
 hnd_park_set_name	global::Parks.Handles.Park|M:Parks.Handles.Park.set_Name(System.String)	int32_t hnd_park_set_name(hnd_park* self, const char* value, size_t value_len, hnd_error** error) | value=required
+hnd_shed_close	global::Parks.Handles.Shed|M:Parks.Handles.Shed.Close	int32_t hnd_shed_close(hnd_shed* self, hnd_error** error) | closes self
+hnd_shed_get_rakes	global::Parks.Handles.Shed|M:Parks.Handles.Shed.get_Rakes	int32_t hnd_shed_get_rakes(hnd_shed* self, int32_t* result, hnd_error** error)
+hnd_shed_new	global::Parks.Handles.Shed|M:Parks.Handles.Shed.#ctor	int32_t hnd_shed_new(hnd_shed** result, hnd_error** error) | owned
+hnd_shed_set_rakes	global::Parks.Handles.Shed|M:Parks.Handles.Shed.set_Rakes(System.Int32)	int32_t hnd_shed_set_rakes(hnd_shed* self, int32_t value, hnd_error** error)
 hnd_ticket_get_price	global::Parks.Handles.Ticket|M:Parks.Handles.Ticket.get_Price	int32_t hnd_ticket_get_price(hnd_ticket* self, int32_t* result, hnd_error** error)
 hnd_ticket_new	global::Parks.Handles.Ticket|M:Parks.Handles.Ticket.#ctor(System.Int32)	int32_t hnd_ticket_new(int32_t price, hnd_ticket** result, hnd_error** error) | owned

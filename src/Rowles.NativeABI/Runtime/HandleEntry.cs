@@ -23,6 +23,8 @@ internal sealed class HandleEntry(object target, bool owns)
         }
     }
     public int References = 1;
+    /// <summary>Set while its close function runs, so only one call can close it.</summary>
+    public bool Closing;
 
     public void Drop()
     {

@@ -76,6 +76,20 @@ internal static class ExportWriter
             always += m.Always;
             arguments.Add(p.RefKind == RefKind.None ? "(" + TypeMapper.Cs(p.Type) + ")(" + m.Argument + ")" : p.RefKind == RefKind.In ? "in " + m.Argument : m.Argument);
         }
+        // A close function that takes the object releases its handle afterwards. One that takes a raw handle does that itself.
+        INamedTypeSymbol closed = null;
+        if (mapper.Closers.TryGetValue(symbol, out var closes))
+        {
+            var target = self ?? method.Parameters.FirstOrDefault()?.Type as INamedTypeSymbol;
+            if (ManifestBuilder.Kind(method) == "runtime" || target == null) return "ClosedBy needs a function that takes the handle first";
+            if (origin != "written" || target.SpecialType != SpecialType.System_IntPtr)
+            {
+                foreach (var type in closes)
+                    if (!mapper.IsHandle(target) || !ManifestBuilder.IsOrInherits(type, target))
+                        return "ClosedBy needs a function that takes a handle to " + type.ToDisplayString() + " first";
+                closed = target;
+            }
+        }
         mapper.Contracts.TryGetValue(symbol, out var contract);
         if (contract.Owns.HasValue) owns = contract.Owns.Value;
         var why = mapper.TryReturn(returns ?? method.ReturnType, owns, new HashSet<string>(native.Select(n => n.Name)), out var r);
@@ -100,6 +114,7 @@ internal static class ExportWriter
             if (p.RefKind == RefKind.Ref || p.RefKind == RefKind.Out) terms.Add(p.Name + "=" + p.RefKind + (p.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProgressAttribute") ? ", stored on failure too" : ""));
             if (p.Type.TypeKind == TypeKind.Delegate) terms.Add(p.Name + "=synchronous");
         }
+        if (closed != null) terms.Add("closes " + (self == null ? method.Parameters[0].Name : "self"));
         if (method.ReturnType.IsReferenceType) terms.Add(method.ReturnNullableAnnotation == NullableAnnotation.Annotated ? "nullable result" : "required result");
         terms.AddRange(r.Elements);
         var detail = string.Join(", ", terms);
@@ -119,6 +134,10 @@ internal static class ExportWriter
             commit = "try { " + commit + "} catch { " + r.Cleanup + "throw; }";
         var work = "        " + (isVoid ? "" : "var returned_ = ") + expression + ";\n        " + r.Declare + commit + "\n";
         if (always.Length > 0) work = "        try\n        {\n" + work + "        }\n        finally { " + always + "}\n";
+        if (closed != null)
+            work = "        global::Rowles.NativeABI.Runtime.NativeHandles.BeginClose<" + TypeMapper.Cs(closed) + ">(" + native[0].Name + ", \"" + native[0].Name + "\");\n        bool closed__ = false;\n        try\n        {\n"
+                + before + work + "        closed__ = true;\n        }\n        finally { global::Rowles.NativeABI.Runtime.NativeHandles.EndClose(" + native[0].Name + ", closed__); }\n";
+        else work = before + work;
         // The export frame holds no buffers and never inlines the body: dotnet/runtime #136201 aborts the
         // process when the first call into the library lands in a frame with a stack cookie.
         var cs = "    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = \"" + symbol + "\", CallConvs = [typeof(global::System.Runtime.CompilerServices.CallConvCdecl)])]\n"
@@ -127,7 +146,7 @@ internal static class ExportWriter
             + "        catch (global::System.Exception exception_) { return global::Rowles.NativeABI.Runtime.NativeErrors.Capture(exception_, error); }\n" + (holds ? "        finally { global::Rowles.NativeABI.Runtime.NativeHandles.Unpin(mark_); }\n" : "") + "    }\n"
             + "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
             + "    private static void body_" + symbol + "(" + csParameters + ")\n    {\n"
-            + first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + before + work + "    }\n";
+            + first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + work + "    }\n";
         var signature = "int32_t " + symbol + "(" + string.Concat(native.Select(n => (n.CType.Contains("$") ? n.CType.Replace("$", n.Name) : n.CType + " " + n.Name) + ", ")) + mapper.Prefix + "error** error)";
         exports.Add(new Export { Symbol = symbol, Identity = identity, CSignature = signature + (detail.Length == 0 ? "" : " | " + detail),
             Target = ManifestBuilder.Target(method), Kind = origin == "written" ? ManifestBuilder.Kind(method) : "projection",

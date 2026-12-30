@@ -82,8 +82,8 @@ public sealed class HandleModelTests
                         break;
                     // Outside a call nothing would let go of the object again.
                     case Step.Get when calls.Count > 0:
-                        Try("Get", one.Open, () => Assert.Same(one.Resource, NativeHandles.Get<TrackedResource>(one.Handle, "item")));
-                        if (!one.Open || !one.Owns) break;
+                        Try("Get", one.Open && !one.Closing, () => Assert.Same(one.Resource, NativeHandles.Get<TrackedResource>(one.Handle, "item")));
+                        if (!one.Open || one.Closing || !one.Owns) break;
                         one.Uses++;
                         calls.Peek().Used.Add(one);
                         break;
@@ -95,7 +95,7 @@ public sealed class HandleModelTests
                         one.Open = false;
                         break;
                     case Step.BeginClose:
-                        bool allowed = one is { Open: true, Owns: true, Closing: false };
+                        bool allowed = one is { Open: true, Owns: true, Closing: false, Uses: 0 };
                         Try("Closing", allowed, () => NativeHandles.BeginClose<TrackedResource>(one.Handle, "item"));
                         one.Closing |= allowed;
                         break;

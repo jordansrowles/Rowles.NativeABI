@@ -3,6 +3,7 @@
 namespace Rowles.NativeABI.Tests;
 
 /// <summary>Types that must be released with a function of their own.</summary>
+[Collection(HandleModelTests.Handles)]
 public sealed class CloseTests
 {
     private const string Shed = """
@@ -97,6 +98,23 @@ public sealed class CloseTests
         Assert.Equal("12 0 2 2 | closed 1 disposed 1 open 0", Load(Generate(code)).GetType("Probe")!.GetMethod("Run")!.Invoke(null, ["fcct", true]));
     }
 
+    [Fact]
+    public void CloseAndUseExcludeEachOtherEvenOnTheSameThread()
+    {
+        var item = new object();
+        nint handle = Runtime.NativeHandles.Add(item, true);
+        int mark = Runtime.NativeHandles.Mark();
+        try
+        {
+            Assert.Same(item, Runtime.NativeHandles.Get<object>(handle, "item"));
+            Assert.Throws<InvalidOperationException>(() => Runtime.NativeHandles.BeginClose<object>(handle, "item"));
+        }
+        finally { Runtime.NativeHandles.Unpin(mark); }
+        Assert.Same(item, Runtime.NativeHandles.BeginClose<object>(handle, "item"));
+        Assert.Throws<InvalidOperationException>(() => Runtime.NativeHandles.Get<object>(handle, "item"));
+        Runtime.NativeHandles.EndClose(handle, closed: true);
+    }
+
     /// <summary>Two calls that close at the same time must not both run the close method.</summary>
     [Fact]
     public async Task OnlyOneCallCanCloseAtATime()
@@ -113,6 +131,7 @@ public sealed class CloseTests
         }, TestContext.Current.CancellationToken);
         Assert.True(entered.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         Assert.Throws<InvalidOperationException>(() => Runtime.NativeHandles.BeginClose<TrackedResource>(handle, "item"));
+        Assert.Throws<InvalidOperationException>(() => Runtime.NativeHandles.Get<object>(handle, "item"));
         Assert.Equal(0, item.Releases);
         leave.Set();
         await closing.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);

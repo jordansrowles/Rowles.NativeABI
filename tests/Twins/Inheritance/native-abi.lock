@@ -13,7 +13,7 @@ inh_bench_leg_get_length	global::Parks.Inheritance.Bench.Leg|M:Parks.Inheritance
 inh_bench_leg_new	global::Parks.Inheritance.Bench.Leg|M:Parks.Inheritance.Bench.Leg.#ctor	int32_t inh_bench_leg_new(inh_bench_leg** result, inh_error** error) | owned
 inh_bench_leg_set_length	global::Parks.Inheritance.Bench.Leg|M:Parks.Inheritance.Bench.Leg.set_Length(System.Int32)	int32_t inh_bench_leg_set_length(inh_bench_leg* self, int32_t value, inh_error** error)
 inh_bench_new	global::Parks.Inheritance.Bench|M:Parks.Inheritance.Bench.#ctor	int32_t inh_bench_new(inh_bench** result, inh_error** error) | owned
-inh_buffer_free	X:inh_buffer_free	int32_t inh_buffer_free(const inh_buffer* buffer, inh_error** error)
+inh_buffer_free	X:inh_buffer_free	int32_t inh_buffer_free(inh_buffer* buffer, inh_error** error) | buffer=Ref
 inh_cancel_new	X:inh_cancel_new	int32_t inh_cancel_new(inh_cancel** result, inh_error** error) | owned, required result
 inh_cancel_trigger	X:inh_cancel_trigger	int32_t inh_cancel_trigger(inh_cancel* cancel, inh_error** error) | cancel=required
 inh_dog_kind	global::Parks.Inheritance.Dog|M:Parks.Inheritance.Dog.Kind	int32_t inh_dog_kind(inh_dog* self, inh_buffer* result, inh_error** error) | required result, result text

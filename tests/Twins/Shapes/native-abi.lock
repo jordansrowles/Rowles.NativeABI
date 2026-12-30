@@ -33,7 +33,7 @@ shp_area_new	global::Parks.Shapes.Area|M:Parks.Shapes.Area.#ctor(System.Int32,Sy
 shp_area_set_allowed	global::Parks.Shapes.Area|M:Parks.Shapes.Area.set_Allowed(Parks.Shapes.Access)	int32_t shp_area_set_allowed(shp_area* self, shp_access value, shp_error** error)
 shp_area_set_surface	global::Parks.Shapes.Area|M:Parks.Shapes.Area.set_Surface(Parks.Shapes.Area.Ground)	int32_t shp_area_set_surface(shp_area* self, shp_area_ground value, shp_error** error)
 shp_area_summarise	X:shp_area_summarise	int32_t shp_area_summarise(shp_area* area, shp_summary* result, shp_error** error) | area=required
-shp_buffer_free	X:shp_buffer_free	int32_t shp_buffer_free(const shp_buffer* buffer, shp_error** error)
+shp_buffer_free	X:shp_buffer_free	int32_t shp_buffer_free(shp_buffer* buffer, shp_error** error) | buffer=Ref
 shp_cancel_new	X:shp_cancel_new	int32_t shp_cancel_new(shp_cancel** result, shp_error** error) | owned, required result
 shp_cancel_trigger	X:shp_cancel_trigger	int32_t shp_cancel_trigger(shp_cancel* cancel, shp_error** error) | cancel=required
 shp_error_detail	X:shp_error_detail	int32_t shp_error_detail(shp_error* failure, shp_buffer* result, shp_error** error) | failure=required, required result, result text

@@ -5,7 +5,7 @@ lines_guid	S:lines_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uin
 lines_str	S:lines_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
 lines_summary	S:lines_summary	struct sized size=24 align=8 struct_size:uint32_t@0 lines:int32_t@4 bytes:int64_t@8 longest_line:int32_t@16 longest_line_bytes:int32_t@20
 lines_abi_version	X:lines_abi_version	int32_t lines_abi_version(int32_t* major, int32_t* minor, int32_t* patch, lines_error** error)
-lines_buffer_free	X:lines_buffer_free	int32_t lines_buffer_free(const lines_buffer* buffer, lines_error** error)
+lines_buffer_free	X:lines_buffer_free	int32_t lines_buffer_free(lines_buffer* buffer, lines_error** error) | buffer=Ref
 lines_cancel_new	X:lines_cancel_new	int32_t lines_cancel_new(lines_cancel** result, lines_error** error) | owned, required result
 lines_cancel_trigger	X:lines_cancel_trigger	int32_t lines_cancel_trigger(lines_cancel* cancel, lines_error** error) | cancel=required
 lines_error_detail	X:lines_error_detail	int32_t lines_error_detail(lines_error* failure, lines_buffer* result, lines_error** error) | failure=required, required result, result text

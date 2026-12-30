@@ -80,19 +80,24 @@ public sealed class RuntimeTests
         catch (ArgumentException) { }
         var buffer = NativeBuffer.From("café");
         Assert.Equal("café", NativeMarshal.String(buffer.Data, nuint.MaxValue, "text"));
-        NativeCommon.FreeBuffer(buffer);
+        NativeCommon.FreeBuffer(ref buffer);
+        Assert.True(buffer.Data == null);
+        Assert.Equal((nuint)0, buffer.Len);
+        NativeCommon.FreeBuffer(ref buffer);
         nint error = 0;
         Assert.Equal(1, NativeErrors.Capture(new ArgumentException("broken"), &error));
-        Assert.Equal("broken", NativeCommon.ErrorMessage(NativeHandles.Get<NativeError>(error, "error")));
-        NativeCommon.Free(error);
+        int mark = NativeHandles.Mark();
+        try { Assert.Equal("broken", NativeCommon.ErrorMessage(NativeHandles.Get<NativeError>(error, "error"))); }
+        finally { NativeHandles.Unpin(mark); NativeCommon.Free(error); }
     }
 
     [Fact]
     public void ListsExposeNumbers()
     {
         var handle = NativeHandles.AddList(new[] { 17 });
-        Assert.Equal(17, NativeCommon.ListGetInt(NativeHandles.Get<NativeList>(handle, "list"), 0));
-        NativeCommon.Free(handle);
+        int mark = NativeHandles.Mark();
+        try { Assert.Equal(17, NativeCommon.ListGetInt(NativeHandles.Get<NativeList>(handle, "list"), 0)); }
+        finally { NativeHandles.Unpin(mark); NativeCommon.Free(handle); }
     }
 
     [Fact]
@@ -100,6 +105,7 @@ public sealed class RuntimeTests
     {
         var source = new[] { 2, 4 };
         var handle = NativeHandles.AddList(source);
+        int mark = NativeHandles.Mark();
         var list = NativeHandles.Get<NativeList>(handle, "list");
         source[0] = 9;
         var target = new[] { -1, -1 };
@@ -112,7 +118,7 @@ public sealed class RuntimeTests
             Assert.Equal((nuint)2, list.Copy(target.AsSpan()));
             Assert.Equal([2, 4], target);
         }
-        finally { NativeCommon.Free(handle); }
+        finally { NativeHandles.Unpin(mark); NativeCommon.Free(handle); }
     }
 
     [Fact]

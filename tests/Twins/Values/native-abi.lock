@@ -4,7 +4,7 @@ val_buffer	S:val_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size
 val_guid	S:val_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
 val_str	S:val_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
 val_abi_version	X:val_abi_version	int32_t val_abi_version(int32_t* major, int32_t* minor, int32_t* patch, val_error** error)
-val_buffer_free	X:val_buffer_free	int32_t val_buffer_free(const val_buffer* buffer, val_error** error)
+val_buffer_free	X:val_buffer_free	int32_t val_buffer_free(val_buffer* buffer, val_error** error) | buffer=Ref
 val_cancel_new	X:val_cancel_new	int32_t val_cancel_new(val_cancel** result, val_error** error) | owned, required result
 val_cancel_trigger	X:val_cancel_trigger	int32_t val_cancel_trigger(val_cancel* cancel, val_error** error) | cancel=required
 val_echo_address	global::Parks.Values.Echo|M:Parks.Values.Echo.Address(System.IntPtr)	int32_t val_echo_address(void* value, void** result, val_error** error)

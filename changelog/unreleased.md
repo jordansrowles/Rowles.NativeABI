@@ -4,7 +4,16 @@
 
 - **.NET Support:** .NET 10 and .NET 11 on 64-bit targets
 
+## Changed
+
+- `buffer_free` takes a writable pointer and clears the struct. Update old headers and locks before using it.
+- Custom close refuses a busy handle. Operations reject borrowed handles and check the actual object's release rule.
+- Honour `Only` alongside assembly discovery. An existing lock will flag any functions this removes.
+- Skip rectangular byte arrays with a diagnostic. Report copied inputs, suggest typed handles and explain runtime mismatches in the tool.
+
 ## Added
+
+- Select framework members and individual overloads, project several assemblies and pass boolean and UTF-16 arrays.
 
 - Generate a C header and Native AOT exports for selected .NET 10 and 11 APIs. The package includes handle and buffer support, ABI compatibility checks and a tool for reviewing behaviour changes. ([3313e4dab](https://github.com/jordansrowles/LeanCorpus/commit/3313e4dab))
 - Use `select` to write a manifest of approved operations, supporting types and release functions. Set `NativeABIMode=Frozen` to exclude new managed members and fail the build if a selected binding or contract changes. Discovery remains the default.

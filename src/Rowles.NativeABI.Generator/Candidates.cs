@@ -27,7 +27,7 @@ internal static class Candidates
         !type.AllInterfaces.Add(type).Any(i => i.GetMembers().Any(m => m.IsStatic && m.IsAbstract));
 
     /// <summary>Lists every public member. Those with a reason are left out, and a property can be here for each of its halves.</summary>
-    internal static IEnumerable<(ISymbol Member, string Id, string Reason)> Members(INamedTypeSymbol type, Dictionary<ITypeSymbol, string> handles)
+    internal static IEnumerable<(ISymbol Member, string Id, string Reason)> Members(INamedTypeSymbol type, Dictionary<ITypeSymbol, string> handles, bool selected = false)
     {
         if (type.TypeKind == TypeKind.Interface)
             foreach (var inherited in type.AllInterfaces.Where(i => !handles.ContainsKey(i) && !IsDisposable(i)))
@@ -38,7 +38,7 @@ internal static class Candidates
             bool own = SymbolEqualityComparer.Default.Equals(t, type);
             // A projected base type already exports its own members; the derived handle is accepted there.
             if (!own && handles.ContainsKey(t)) yield break;
-            if (TypeMapper.IsFramework(t.ContainingAssembly))
+            if (TypeMapper.IsFramework(t.ContainingAssembly) && !(own && selected))
             {
                 yield return (t, null, "members of " + t.ToDisplayString());
                 yield break;

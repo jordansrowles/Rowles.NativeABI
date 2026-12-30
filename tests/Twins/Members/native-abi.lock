@@ -17,7 +17,7 @@ MEM_LIMITS_TINY	global::Parks.Members.Limits|F:Parks.Members.Limits.Tiny	const d
 MEM_LIMITS_USUAL	global::Parks.Members.Limits|F:Parks.Members.Limits.Usual	const mem_soil MEM_SOIL_SAND
 MEM_LIMITS_WIDEST	global::Parks.Members.Limits|F:Parks.Members.Limits.Widest	const uint64_t UINT64_C(18446744073709551615)
 mem_abi_version	X:mem_abi_version	int32_t mem_abi_version(int32_t* major, int32_t* minor, int32_t* patch, mem_error** error)
-mem_buffer_free	X:mem_buffer_free	int32_t mem_buffer_free(const mem_buffer* buffer, mem_error** error)
+mem_buffer_free	X:mem_buffer_free	int32_t mem_buffer_free(mem_buffer* buffer, mem_error** error) | buffer=Ref
 mem_cancel_new	X:mem_cancel_new	int32_t mem_cancel_new(mem_cancel** result, mem_error** error) | owned, required result
 mem_cancel_trigger	X:mem_cancel_trigger	int32_t mem_cancel_trigger(mem_cancel* cancel, mem_error** error) | cancel=required
 mem_error_detail	X:mem_error_detail	int32_t mem_error_detail(mem_error* failure, mem_buffer* result, mem_error** error) | failure=required, required result, result text

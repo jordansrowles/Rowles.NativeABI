@@ -12,6 +12,8 @@ static void fails(err_failure failure, int32_t expected) {
     OK(err_error_message(error, &text, NULL));
     CHECK(text.len >= 16 && memcmp(text.data, "too much tea \xE2\x98\x95", 16) == 0);
     OK(err_buffer_free(&text, NULL));
+    CHECK(text.data == NULL && text.len == 0);
+    OK(err_buffer_free(&text, NULL));
     OK(err_error_detail(error, &text, NULL));
     CHECK(text.len > 16);
     OK(err_buffer_free(&text, NULL));

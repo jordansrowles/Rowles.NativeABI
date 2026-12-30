@@ -4,7 +4,7 @@ cbk_buffer	S:cbk_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size
 cbk_guid	S:cbk_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
 cbk_str	S:cbk_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
 cbk_abi_version	X:cbk_abi_version	int32_t cbk_abi_version(int32_t* major, int32_t* minor, int32_t* patch, cbk_error** error)
-cbk_buffer_free	X:cbk_buffer_free	int32_t cbk_buffer_free(const cbk_buffer* buffer, cbk_error** error)
+cbk_buffer_free	X:cbk_buffer_free	int32_t cbk_buffer_free(cbk_buffer* buffer, cbk_error** error) | buffer=Ref
 cbk_cancel_new	X:cbk_cancel_new	int32_t cbk_cancel_new(cbk_cancel** result, cbk_error** error) | owned, required result
 cbk_cancel_trigger	X:cbk_cancel_trigger	int32_t cbk_cancel_trigger(cbk_cancel* cancel, cbk_error** error) | cancel=required
 cbk_error_detail	X:cbk_error_detail	int32_t cbk_error_detail(cbk_error* failure, cbk_buffer* result, cbk_error** error) | failure=required, required result, result text

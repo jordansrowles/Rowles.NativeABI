@@ -119,23 +119,34 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         bool Marked(ISymbol symbol, params string[] names) => symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass?.ContainingAssembly, compilation.Assembly)
             && names.Any(name => a.AttributeClass.ToDisplayString() == "Rowles.NativeABI.Attributes." + name));
         bool IsAdapter(ISymbol member) => Marked(member, "NativeExportAttribute");
-        // Named types come first, so the whole-assembly form only adds the rest and lifts any member filter.
-        var whole = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute");
-        var undecided = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute" && a.NamedArguments.Any(x => x.Key == "SkipUndecided" && x.Value.Value is true));
-        var allTasks = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute" && StartsTasks(a));
+        // Explicit projections take precedence. Assembly defaults apply only to types from that assembly.
+        var assemblies = new Dictionary<IAssemblySymbol, AttributeData>(SymbolEqualityComparer.Default);
+        foreach (var attribute in compilation.Assembly.GetAttributes().Where(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute"))
+        {
+            var assembly = ((INamedTypeSymbol)attribute.ConstructorArguments[0].Value).ContainingAssembly;
+            if (assemblies.ContainsKey(assembly)) Fail(assembly.Name, "duplicate assembly projection", At(attribute));
+            assemblies[assembly] = attribute;
+        }
+        bool SkipUndecided(INamedTypeSymbol type) => assemblies.TryGetValue(type.ContainingAssembly, out var policy)
+            && policy.NamedArguments.Any(x => x.Key == "SkipUndecided" && x.Value.Value is true);
+        var omittedClosers = new List<INamedTypeSymbol>();
         foreach (var a in compilation.Assembly.GetAttributes().OrderBy(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute" ? 1 : 0))
         {
             if (a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAttribute")
             {
                 var type = (INamedTypeSymbol)a.ConstructorArguments[0].Value;
-                if (frozen && !selection.Includes(type)) continue;
+                if (frozen && !selection.Includes(type))
+                {
+                    if (a.NamedArguments.Any(x => x.Key == "ClosedBy" && x.Value.Value is string)) omittedClosers.Add(type);
+                    continue;
+                }
                 if (type.IsValueType && !type.IsReadOnly || type.IsUnboundGenericType || !Candidates.CanBeArgument(type))
                 {
                     Fail(type.Name, "use a closed reference type or readonly struct, and no interface with static abstract members", At(a));
                     continue;
                 }
                 var only = a.NamedArguments.FirstOrDefault(x => x.Key == "Only").Value;
-                var members = !frozen && !whole && only.Kind == TypedConstantKind.Array && !only.IsNull ? only.Values.Select(v => (string)v.Value).ToImmutableHashSet() : null;
+                var members = !frozen && only.Kind == TypedConstantKind.Array && !only.IsNull ? only.Values.Select(v => (string)v.Value).ToImmutableHashSet() : null;
                 var name = Named(a.ConstructorArguments[1].Value);
                 if (a.NamedArguments.FirstOrDefault(x => x.Key == "ClosedBy").Value.Value is string close) 
                 {
@@ -144,7 +155,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 }
                 declared[name] = At(a);
                 handles[type] = name;
-                projected.Add((type, name, members, StartsTasks(a) || allTasks));
+                projected.Add((type, name, members, StartsTasks(a) || assemblies.TryGetValue(type.ContainingAssembly, out var policy) && StartsTasks(policy)));
             }
             else if (a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeStatusMapAttribute")
                 statuses.Add(new StatusRule(a, At(a)));
@@ -181,7 +192,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                         if (name == null) { leftOut.Add((type, "name clash with other types")); continue; }
                     }
                     handles[type] = name;
-                    projected.Add((type, name, null, allTasks));
+                    projected.Add((type, name, null, StartsTasks(a)));
                 }
             }
         }
@@ -220,7 +231,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             }
         }
 
-        var mapper = new TypeMapper(library, handles, structs) { RequireOwnership = !undecided, Strip = strip, Documentation = documentation };
+        var mapper = new TypeMapper(library, handles, structs) { Strip = strip, Documentation = documentation };
         foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Where(a => !TypeMapper.IsFramework(a)).Concat(new[] { compilation.Assembly }))
             foreach (var type in AllTypes(assembly.GlobalNamespace, publicOnly: false).Where(TypeMapper.Disposes))
             {
@@ -314,17 +325,20 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             skippedMembers.Append(TypeMapper.Cs(type) + "\t" + reason + "\n");
             Count(skipped, reason);
         }
+        var suggestions = new HandleSuggestions();
+        var optionalContracts = new HashSet<string>(StringComparer.Ordinal);
         var constants = new List<(INamedTypeSymbol Type, IFieldSymbol Field, string Name, string Identity, bool Chosen, Action<string, string> Skip)>();
         // Name every candidate first: locked names win, then the shortest overload takes the plain name.
         foreach (var (type, prefix, only, tasks) in projected)
         {
             string Selection(ISymbol member) => member is IMethodSymbol { MethodKind: MethodKind.Constructor } ? "new" : member is IPropertySymbol ? member.MetadataName : member.Name;
+            bool Chosen(ISymbol member) => only == null || only.Contains(Selection(member)) || only.Contains(member.GetDocumentationCommentId());
             if (frozen && !selection.Projects(type)) continue;
             string Identity(string id) => TypeMapper.Cs(type) + "|" + id;
-            var members = Candidates.Members(type, handles).Where(m => !IsAdapter(m.Member)).ToList();
+            var members = Candidates.Members(type, handles, only != null || frozen && selection.Projects(type)).Where(m => !IsAdapter(m.Member)).ToList();
             var available = members.Where(m => m.Reason == null).Select(m => m.Member).Where(m => m is IFieldSymbol { IsConst: true } || Callable.Parts(m).Any()).ToList();
             if (only != null)
-                foreach (var missing in only.Except(available.Select(Selection)).OrderBy(v => v, StringComparer.Ordinal))
+                foreach (var missing in only.Except(available.Select(Selection).Concat(available.Select(m => m.GetDocumentationCommentId()))).OrderBy(v => v, StringComparer.Ordinal))
                     Fail(missing, members.FirstOrDefault(m => m.Reason != null && m.Id != null && Selection(m.Member) == missing).Reason ?? "no public member selected", Declared(prefix));
             void Skip(string id, string reason)
             {
@@ -334,14 +348,14 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                     : reason.StartsWith("members of", StringComparison.Ordinal) ? "members of a type without a handle" : reason.StartsWith("name clash", StringComparison.Ordinal) ? "name clash" : reason);
             }
             // A frozen API or a list of names has been chosen by somebody, who knows what is not on it.
-            foreach (var (member, id, reason) in members.Where(m => m.Reason != null && !frozen && (only == null || m.Id != null && only.Contains(Selection(m.Member))))
+            foreach (var (member, id, reason) in members.Where(m => m.Reason != null && !frozen && (only == null || m.Id != null && Chosen(m.Member)))
                 .OrderBy(m => m.Id, StringComparer.Ordinal).ThenBy(m => m.Reason, StringComparer.Ordinal))
             {
                 if (replacements.ContainsValue(member.ContainingType?.ToDisplayString() + "." + member.Name)) continue;
                 Skip(id == null ? TypeMapper.Cs(type) : Identity(id), reason);
                 if (id != null) considered++;
             }
-            var candidates = available.Where(m => (only == null || only.Contains(Selection(m))) && (frozen || !Replaced(m))).ToList();
+            var candidates = available.Where(m => Chosen(m) && (frozen || !Replaced(m))).ToList();
 
             bool Replaced(ISymbol member)
             {
@@ -390,7 +404,8 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                     mapper.Functions.Add(symbol);
                     var reason = starts ? OperationWriter.Build(mapper, part, part.IsStatic ? null : type, symbol, first, second, "projected", exports)
                         : ExportWriter.Project(mapper, type, member, part, symbol, identity, exports);
-                    if (reason != null && (only != null || mapper.Closers.ContainsKey(symbol) || reason == "declare handle ownership" && mapper.RequireOwnership))
+                    if (!frozen) suggestions.Record(part, symbol, mapper, reason == null);
+                    if (reason != null && (only != null || mapper.Closers.ContainsKey(symbol) || reason == "declare handle ownership" && !SkipUndecided(type)))
                         Fail(symbol, reason, Declared(prefix, member));
                     if (reason == null)
                     {
@@ -399,6 +414,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                         else taken.Add(symbol);
                         continue;
                     }
+                    if (SkipUndecided(type)) optionalContracts.Add(symbol);
                     if (!taken.Contains(symbol)) mapper.Functions.Remove(symbol);
                     Skip(identity, reason);
                 }
@@ -426,12 +442,16 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             skip(identity, reason);
         }
 
-        if (!undecided)
-            foreach (var unused in mapper.Contracts.Keys.Where(k => exports.All(e => e.Symbol != k)))
-                Fail(unused, "contract without an export", Declared(unused));
+        foreach (var unused in mapper.Contracts.Keys.Where(k => !optionalContracts.Contains(k) && exports.All(e => e.Symbol != k)))
+            Fail(unused, "contract without an export", Declared(unused));
 
         if (frozen)
         {
+            omittedClosers.AddRange(closedBy.Where(rule => !mapper.UsedHandles.Contains(handles[rule.Type])).Select(rule => rule.Type));
+            foreach (var omitted in omittedClosers)
+                if (handles.Any(h => mapper.UsedHandles.Contains(h.Value) && (ManifestBuilder.IsOrInherits(omitted, h.Key) || ManifestBuilder.IsOrInherits(h.Key, omitted)))
+                    || mapper.UsedHandles.Contains(library + "_object"))
+                    Fail(omitted.Name, "select its custom close function too, as a selected handle can refer to this type");
             closedBy.RemoveAll(rule => !mapper.UsedHandles.Contains(handles[rule.Type]));
             foreach (var key in handles.Where(pair => !mapper.UsedHandles.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
                 handles.Remove(key);
@@ -539,6 +559,9 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
           .Append(";\n    public const string Manifest = ").Append(frozen ? "Lock" : SymbolDisplay.FormatLiteral(manifest.Text, true))
           .Append(";\n    public const string Skipped = ").Append(SymbolDisplay.FormatLiteral(skippedMembers.ToString(), true))
           .Append(";\n    public const string Report = ").Append(SymbolDisplay.FormatLiteral("written " + exports.Count(e => e.Origin == "written") + "\nprojected " + exports.Count(e => e.Origin == "projected") + " of " + considered + " functions and constants on " + projected.Count + " types\n"
+            + suggestions.Report(mapper.Prefix)
+            + string.Concat(exports.Where(e => e.CopiedInputs?.Length > 0).OrderBy(e => e.Symbol, StringComparer.Ordinal)
+                .Select(e => e.Symbol + " copies " + e.CopiedInputs + " (input only, changes stay in .NET)\n"))
             + string.Concat(skipped.OrderByDescending(s => s.Value).Select(s => "skipped " + s.Value + "\t" + s.Key + "\n")), true)).Append(";\n}\n");
         context.Files["NativeABIText"] = Preamble + cs;
     }

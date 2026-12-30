@@ -6,6 +6,7 @@ namespace Rowles.NativeABI.Generator.Model;
 internal sealed class Marshalled
 {
     public List<NativeParameter> Parameters = new List<NativeParameter>();
+    public bool Copied;
     public string Before = "";      // statements that convert to the managed value
     public string Prepare = "";
     public string After = "";       // commit ref and out values only after success

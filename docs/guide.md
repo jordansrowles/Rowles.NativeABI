@@ -103,6 +103,49 @@ uses the library.
 | `NativeSynchronous` | parameter | Allows a callback |
 | `NativeProgress` | `out` parameter | Stores the value even if the call fails |
 
+You can use `NativeProjectAssembly` once per assembly. Each has its own `Except`, `Async` and `SkipUndecided`
+settings. A named projection takes precedence over namespace exclusions. Its `Only` filter still applies.
+A name selects all overloads. To pick one, use its XML documentation ID, such as
+`"M:System.Text.StringBuilder.Append(System.String)"`. A missing selection fails the build.
+Frozen builds replay the manifest.
+
+Use `Only = []` to pass an object between calls without exporting its members. Framework types also default to
+this behaviour. Name individual framework members explicitly if C needs them. For example, these adapters let
+C create a stream, write to it, take a snapshot and read from the current position.
+
+```csharp
+[assembly: NativeProject(typeof(Stream), "park_stream", Only = [])]
+[assembly: NativeContract("park_stream_open", Owns = true)]
+
+internal static class Streams
+{
+    [NativeExport("park_stream_open")]
+    public static Stream Open(byte[] bytes)
+    {
+        var stream = new MemoryStream();
+        stream.Write(bytes);
+        stream.Position = 0;
+        return stream;
+    }
+
+    [NativeExport("park_stream_read")]
+    public static int Read(Stream stream, Span<byte> destination) => stream.Read(destination);
+
+    [NativeExport("park_stream_write")]
+    public static void Write(Stream stream, ReadOnlySpan<byte> bytes) => stream.Write(bytes);
+
+    [NativeExport("park_stream_snapshot")]
+    public static byte[] Snapshot(Stream stream) => stream is MemoryStream memory
+        ? memory.ToArray() : throw new NotSupportedException("Expected a memory stream.");
+}
+```
+
+Read and write advance the position and leave the stream open. Neither requires seeking. Read may fill only
+part of the destination. With a non-empty destination, zero means end of stream. Snapshot copies the whole
+memory stream without moving it. Free the snapshot with `park_buffer_free` and the stream with `park_free`.
+The report groups missing handle types by their inputs and results. Check that C has a way to get the handle
+and decide which results it owns before adding a suggested declaration.
+
 Most members need no code from you. Use `NativeExport` to write a small adapter when a method does not fit C, or to choose
 its exact name. For example, an adapter can turn a dictionary into a list, or close something with a timeout. Members
 that cannot cross are left out, and the build fails if you named one. `report` lists every public type and member that
@@ -256,7 +299,9 @@ public sealed class Shed : IDisposable
 then releases the handle. If the method throws, the handle stays open and the caller can try again. A borrowed shed is
 the other way round: `park_free` lets go of it and `park_shed_close` refuses.
 
-An adapter can take the handle as an `nint` instead. It then has to release the handle itself, with
+A close attempt during a call on the same handle returns `PARK_STATUS_INVALID_STATE`. Retry after the call ends.
+Calls during close also fail, including calls from callbacks. Separate handles to one object cannot coordinate this.
+An adapter taking an `nint` must arrange its own synchronisation and release the handle itself with
 `NativeHandles.Release(handle, dispose: true)`.
 
 ## How values cross
@@ -274,6 +319,14 @@ An adapter can take the handle as an `nint` instead. It then has to release the 
 | `byte[]`, or a span or memory of numbers, as a result | A buffer in native byte order. Its length is in bytes |
 | Tuple, or an `out` parameter | One result for each |
 | Class or interface | A handle. A handle for a type also works where its base type or interface is expected |
+
+Arrays, lists and `Memory<T>` inputs are copies. Changes to the copy stay in .NET, even when the call succeeds.
+For a synchronous read into caller storage use a writable `Span<T>` or an adapter like `Read` above.
+A `bool[]` takes C booleans and a `char[]` takes UTF-16 code units, counted individually. Use a vector for bytes.
+Rectangular and jagged byte arrays need an adapter.
+
+Pass the original writable buffer to `park_buffer_free`. It clears the pointer and length, so you can call it again
+on that struct. Copies still contain the old pointer. Never free a copy or free the same allocation concurrently.
 
 A comment above each function in the header says what the C types cannot, such as `result text`, `result list of int32_t`
 or `name=optional`. The lock file records the same words, so turning text into bytes fails the build.
@@ -380,7 +433,8 @@ is done. You can also free the operation early, which means that you do not want
 its `park_cancel` first if it should stop. Work that never ends keeps its objects for ever, so give it a time limit.
 
 An operation takes values, text, handles and a `CancellationToken`, and results in a value, text or nothing. It refuses an
-object that something else could close while it runs: one that belongs to another object, or whose type has `ClosedBy`.
+object held by a borrowed handle or with a `ClosedBy` rule, even through a base type, interface or `object`.
+A frozen selection must retain the close rule if the selected handle can refer to that type.
 
 ## Change the API safely
 

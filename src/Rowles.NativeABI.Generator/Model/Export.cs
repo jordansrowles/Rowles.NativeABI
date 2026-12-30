@@ -9,6 +9,7 @@ internal sealed class Export
     public string Identity;         // documentation id of the managed member: the stable key in the lock file
     public string CSignature;       // one-line signature, compared with the lock file
     public string CsCode;
+    public string CopiedInputs;
     public string Header;
     public string Origin;           // "written" or "projected"
 }

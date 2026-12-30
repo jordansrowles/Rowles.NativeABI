@@ -18,7 +18,6 @@ internal sealed class TypeMapper
     public readonly Dictionary<string, (bool? Owns, string Meaning)> Contracts = new Dictionary<string, (bool?, string)>();
     /// <summary>The types that each close function must accept.</summary>
     public readonly Dictionary<string, List<INamedTypeSymbol>> Closers = new Dictionary<string, List<INamedTypeSymbol>>(StringComparer.Ordinal);
-    public bool RequireOwnership;
     /// <summary>A word left out of C type names.</summary>
     public string Strip;
     /// <summary>Every type that something disposable derives from or implements.</summary>
@@ -219,6 +218,9 @@ internal sealed class TypeMapper
     private static string Item(ITypeSymbol t, string c) =>
         (t.NullableAnnotation == NullableAnnotation.Annotated ? "optional " : "") + (t.SpecialType == SpecialType.System_String ? "text" : IsUtf16(t) ? "UTF-16 units" : c);
 
+    public static bool IsUtf16Input(ITypeSymbol t) => TryElement(t, out var element, out _) && element.SpecialType == SpecialType.System_Char
+        && t.ToDisplayString() is not ("System.ReadOnlySpan<char>" or "System.ReadOnlyMemory<char>");
+
     public static bool IsUtf16(ITypeSymbol t) => t.SpecialType == SpecialType.System_Char
         || t is INamedTypeSymbol n && n.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && IsUtf16(n.TypeArguments[0]);
 
@@ -229,7 +231,7 @@ internal sealed class TypeMapper
     private static bool TryElement(ITypeSymbol t, out ITypeSymbol element, out string shape)
     {
         element = null; shape = null;
-        if (t is IArrayTypeSymbol a && a.Rank == 1) { element = a.ElementType; shape = "array"; return true; }
+        if (t is IArrayTypeSymbol a && a.IsSZArray) { element = a.ElementType; shape = "array"; return true; }
         if (t is INamedTypeSymbol n && n.IsGenericType && n.TypeArguments.Length == 1)
         {
             switch (n.ConstructedFrom.ToDisplayString())
@@ -265,6 +267,18 @@ internal sealed class TypeMapper
     public string TryParameter(Input p, string rawName, out Marshalled m)
     {
         m = null;
+        if (p.RefKind == RefKind.Ref && p.Type.ToDisplayString() == "Rowles.NativeABI.Runtime.NativeBuffer")
+        {
+            var buffer = Identifier(rawName);
+            Dependencies.Add(Prefix + "buffer");
+            m = new Marshalled
+            {
+                Before = $"if ({buffer} == null) throw new global::System.ArgumentNullException(nameof({buffer}));",
+                Argument = "ref *" + buffer
+            };
+            m.Parameters.Add(new NativeParameter { CType = Prefix + "buffer*", CsType = Cs(p.Type) + "*", Name = buffer });
+            return null;
+        }
         if (p.RefKind == RefKind.In && _structs.TryGetValue(p.Type, out var st))
         {
             Dependencies.Add(st.Name);
@@ -418,8 +432,8 @@ internal sealed class TypeMapper
             string elementCs, elementC, helper;
             bool optional = HasOptionalItems(t);
             if (_structs.TryGetValue(element, out var es)) { if (es.Sized) return "array of a sized struct, which could never grow"; Dependencies.Add(es.Name); elementC = es.Name; elementCs = Cs(element); helper = "Values"; }
-            else if (element.TypeKind == TypeKind.Enum && TryPlain(element, out elementC, out elementCs)) helper = "Enums";
-            else if (TryPlain(element, out elementC, out elementCs) && element.SpecialType != SpecialType.System_Boolean && element.SpecialType != SpecialType.System_Char) { elementCs = Cs(element); helper = "Values"; }
+            else if ((element.TypeKind == TypeKind.Enum || element.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char) && TryPlain(element, out elementC, out elementCs)) helper = "Convert";
+            else if (TryPlain(element, out elementC, out elementCs)) { elementCs = Cs(element); helper = "Values"; }
             else if (element.SpecialType == SpecialType.System_String) { elementC = Prefix + "str"; Dependencies.Add(elementC); elementCs = "global::Rowles.NativeABI.Runtime.NativeString"; helper = optional ? "OptionalStrings" : "Strings"; }
             else if (TryHandle(element, out elementC)) { elementC += "* const"; elementCs = "nint"; helper = optional ? "OptionalHandles" : "Handles"; }
             else return "collection of " + element.ToDisplayString();
@@ -432,8 +446,9 @@ internal sealed class TypeMapper
             else if (writable) return "writable span of " + element.ToDisplayString();
             else
             {
+                m.Copied = true;
                 var array = "global::Rowles.NativeABI.Runtime.NativeMarshal." + helper + (helper.EndsWith("Strings", StringComparison.Ordinal) ? "" : "<" + Cs(element) + ">") + arguments;
-                if (helper == "Enums")
+                if (helper == "Convert")
                     array = "global::System.Array.ConvertAll(global::Rowles.NativeABI.Runtime.NativeMarshal.Values<" + elementCs + ">" + arguments + ", static item__ => " + ToManaged(element, "item__") + ")";
                 m.Argument = shape == "list" ? "new global::System.Collections.Generic.List<" + Cs(element) + ">(" + array + ")"
                     : shape == "set" ? "new global::System.Collections.Generic.HashSet<" + Cs(element) + ">(" + array + ")" : array;
@@ -495,7 +510,7 @@ internal sealed class TypeMapper
             made.Prepare += staged + " = " + store + "; ";
             made.Store += "*" + n + " = " + staged + "; ";
             if (csType == "global::Rowles.NativeABI.Runtime.NativeBuffer")
-                made.Cleanup += "global::Rowles.NativeABI.Runtime.NativeCommon.FreeBuffer(" + staged + "); ";
+                made.Cleanup += "global::Rowles.NativeABI.Runtime.NativeCommon.FreeBuffer(ref " + staged + "); ";
             else if (csType == "nint" && cType.EndsWith("*", StringComparison.Ordinal) && cType != "void*")
                 made.Cleanup += "global::Rowles.NativeABI.Runtime.NativeHandles.Rollback(" + staged + "); ";
         }
@@ -510,7 +525,7 @@ internal sealed class TypeMapper
             made.Store += "global::Rowles.NativeABI.Runtime.NativeMarshal.WriteSized(" + name + ", " + value + "); ";
             return null;
         }
-        if (t.SpecialType == SpecialType.System_String || t is IArrayTypeSymbol bytes && bytes.ElementType.SpecialType == SpecialType.System_Byte)
+        if (t.SpecialType == SpecialType.System_String || t is IArrayTypeSymbol { IsSZArray: true } bytes && bytes.ElementType.SpecialType == SpecialType.System_Byte)
         {
             made.Elements.Add(name + (t.SpecialType == SpecialType.System_String ? " text" : " bytes"));
             Out(Prefix + "buffer", "global::Rowles.NativeABI.Runtime.NativeBuffer", name, "global::Rowles.NativeABI.Runtime.NativeBuffer.From(" + value + ")");
@@ -583,6 +598,7 @@ internal sealed class TypeMapper
     private static string Unsupported(ITypeSymbol t)
     {
         var d = t.ToDisplayString();
+        if (t is IArrayTypeSymbol { IsSZArray: false }) return "expected a one-dimensional array, got " + d;
         if (t.TypeKind == TypeKind.TypeParameter) return "generic";
         if (t.TypeKind == TypeKind.Delegate) return "callback";
         if (d.StartsWith("System.Threading.Tasks.", StringComparison.Ordinal) || d.StartsWith("System.Collections.Generic.IAsync", StringComparison.Ordinal)) return "async";

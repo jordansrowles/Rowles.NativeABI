@@ -42,19 +42,21 @@ internal static class ExportWriter
             return "async void";
         var native = new List<NativeParameter>();
         var before = new StringBuilder();
+        bool closing = mapper.Closers.TryGetValue(symbol, out var closes);
         if (self != null)
         {
             var reason = mapper.TryParameter(self, "handle", false, out var s);
             if (reason != null) return reason;
             s.Parameters[0].Name = "self";
             native.AddRange(s.Parameters);
-            before.Append("        var receiver__ = global::Rowles.NativeABI.Runtime.NativeHandles.Get<" + TypeMapper.Cs(self) + ">(self, \"self\");\n");
+            if (!closing) before.Append("        var receiver__ = global::Rowles.NativeABI.Runtime.NativeHandles.Get<" + TypeMapper.Cs(self) + ">(self, \"self\");\n");
         }
         var prepare = new StringBuilder();
         var after = new StringBuilder();
         var first = "";
         var always = "";
         var arguments = new List<string>();
+        var copied = new List<string>();
         bool owns = callable.Owns;
         bool Receiver(Input p) => origin == "written" && identity.StartsWith("global::", StringComparison.Ordinal)
             && p == callable.Inputs[0] && p.Name == "self" && p.RefKind == RefKind.None && mapper.IsHandle(p.Type) && !p.Optional;
@@ -94,6 +96,7 @@ internal static class ExportWriter
                 m.Argument = "global::Rowles.NativeABI.Runtime.NativeHandles.Get<" + TypeMapper.Cs(p.Type) + ">(self, nameof(self))";
             }
             if (reason != null) return reason;
+            if (m.Copied) copied.Add(m.Parameters[0].Name);
             native.AddRange(m.Parameters);
             if (m.Before.Length > 0) before.Append("        " + m.Before + "\n");
             prepare.Append(m.Prepare);
@@ -104,7 +107,7 @@ internal static class ExportWriter
         }
         // A close function that takes the object releases its handle afterwards. One that takes a raw handle does that itself.
         INamedTypeSymbol closed = null;
-        if (mapper.Closers.TryGetValue(symbol, out var closes))
+        if (closing)
         {
             var target = self ?? callable.Inputs.FirstOrDefault()?.Type as INamedTypeSymbol;
             if (ManifestBuilder.Kind(callable.Symbol) == "runtime" || target == null) return "ClosedBy needs a function that takes the handle first";
@@ -114,6 +117,7 @@ internal static class ExportWriter
                     if (!mapper.IsHandle(target) || !ManifestBuilder.IsOrInherits(type, target))
                         return "ClosedBy needs a function that takes a handle to " + type.ToDisplayString() + " first";
                 closed = target;
+                if (self == null) arguments[0] = "receiver__";
             }
         }
         var why = mapper.TryReturn(callable.Result, owns, new HashSet<string>(native.Select(n => n.Name)), out var r);
@@ -155,10 +159,12 @@ internal static class ExportWriter
         var work = "        " + (isVoid ? "" : "var returned__ = ") + expression + ";\n        " + r.Declare + commit + "\n";
         if (always.Length > 0) work = "        try\n        {\n" + work + "        }\n        finally { " + always + "}\n";
         if (closed != null)
-            work = "        global::Rowles.NativeABI.Runtime.NativeHandles.BeginClose<" + TypeMapper.Cs(closed) + ">(" + native[0].Name + ", \"" + native[0].Name + "\");\n        bool closed__ = false;\n        try\n        {\n"
+            work = "        var receiver__ = global::Rowles.NativeABI.Runtime.NativeHandles.BeginClose<" + TypeMapper.Cs(closed) + ">(" + native[0].Name + ", \"" + native[0].Name + "\");\n        bool closed__ = false;\n        try\n        {\n"
                 + before + work + "        closed__ = true;\n        }\n        finally { global::Rowles.NativeABI.Runtime.NativeHandles.EndClose(" + native[0].Name + ", closed__); }\n";
         else work = before + work;
-        exports.Add(Made(mapper, callable.Symbol, symbol, identity, origin, native, first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + work, terms, HeaderWriter.Summary(documented ?? callable.Symbol, mapper.Documentation)));
+        var export = Made(mapper, callable.Symbol, symbol, identity, origin, native, first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + work, terms, HeaderWriter.Summary(documented ?? callable.Symbol, mapper.Documentation));
+        export.CopiedInputs = string.Join(", ", copied);
+        exports.Add(export);
         return null;
     }
 
@@ -171,6 +177,7 @@ internal static class ExportWriter
         }
         if (p.Type.IsReferenceType && !receiver) yield return p.Name + (p.Optional ? "=optional" : "=required");
         if (TypeMapper.HasOptionalItems(p.Type)) yield return p.Name + " items=optional";
+        if (TypeMapper.IsUtf16Input(p.Type)) yield return p.Name + "=UTF-16 units";
         if (TypeMapper.IsUtf16(p.Type)) yield return p.Name + "=UTF-16 unit";
         if (p.HasDefault)
             yield return p.Name + "=" + (p.Default == null ? "default" : SymbolDisplay.FormatPrimitive(p.Default, true, false));

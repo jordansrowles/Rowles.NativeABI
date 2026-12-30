@@ -1,4 +1,6 @@
 ﻿using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 
 namespace Rowles.NativeABI.Tool;
 
@@ -22,10 +24,20 @@ internal sealed class GeneratedText
 
     public static GeneratedText Load(string path)
     {
-        var library = Assembly.LoadFrom(Path.GetFullPath(path));
         string name = Path.GetFileName(path);
-        if (library.GetType("Rowles.NativeABI.Runtime.NativeABIText") is not { } type)
+        using var stream = File.OpenRead(path);
+        using var image = new PEReader(stream);
+        var metadata = image.GetMetadataReader();
+        if (!metadata.TypeDefinitions.Select(metadata.GetTypeDefinition).Any(t =>
+            metadata.StringComparer.Equals(t.Name, "NativeABIText") && metadata.StringComparer.Equals(t.Namespace, "Rowles.NativeABI.Runtime")))
             throw new InvalidDataException($"{name} has no C API. Use the managed DLL of the project that has the attributes.");
+        var runtime = metadata.AssemblyReferences.Select(metadata.GetAssemblyReference)
+            .Where(r => metadata.StringComparer.Equals(r.Name, "System.Runtime")).Select(r => r.Version.Major).FirstOrDefault();
+        if (runtime > Environment.Version.Major)
+            throw new InvalidDataException($"{name} needs .NET {runtime}. Run nativeabi with that runtime or later. This process uses .NET {Environment.Version}.");
+        var library = Assembly.LoadFrom(Path.GetFullPath(path));
+        if (library.GetType("Rowles.NativeABI.Runtime.NativeABIText") is not { } type)
+            throw new InvalidDataException($"{name} contains a C API but .NET {Environment.Version} could not load it. Check the runtime and dependencies.");
         if (type.GetField("Format")?.GetRawConstantValue() is not SupportedFormat)
             throw new InvalidDataException($"{name} was made with Rowles.NativeABI {type.GetField("Generator")?.GetRawConstantValue() ?? "of an unknown version"}, " +
                 $"and this is nativeabi {ToolVersion}. Use the same version of both.");

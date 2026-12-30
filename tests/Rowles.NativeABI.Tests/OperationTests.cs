@@ -90,6 +90,14 @@ public sealed class OperationTests
     }
 
     [Fact]
+    public void BorrowedValuesHaveNoIndependentLifetimeGuarantee()
+    {
+        nint handle = NativeHandles.Add(new object(), false);
+        try { Assert.Throws<InvalidOperationException>(() => NativeHandles.GetForOperation<object>(handle, "item")); }
+        finally { NativeCommon.Free(handle); }
+    }
+
+    [Fact]
     public void EachEndingHasItsStatus()
     {
         int Finish(Task task)

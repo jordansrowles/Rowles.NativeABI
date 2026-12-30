@@ -3,7 +3,7 @@ hnd_buffer	S:hnd_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size
 hnd_guid	S:hnd_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
 hnd_str	S:hnd_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
 hnd_abi_version	X:hnd_abi_version	int32_t hnd_abi_version(int32_t* major, int32_t* minor, int32_t* patch, hnd_error** error)
-hnd_buffer_free	X:hnd_buffer_free	int32_t hnd_buffer_free(const hnd_buffer* buffer, hnd_error** error)
+hnd_buffer_free	X:hnd_buffer_free	int32_t hnd_buffer_free(hnd_buffer* buffer, hnd_error** error) | buffer=Ref
 hnd_cancel_new	X:hnd_cancel_new	int32_t hnd_cancel_new(hnd_cancel** result, hnd_error** error) | owned, required result
 hnd_cancel_trigger	X:hnd_cancel_trigger	int32_t hnd_cancel_trigger(hnd_cancel* cancel, hnd_error** error) | cancel=required
 hnd_counts_get_feeders	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Feeders	int32_t hnd_counts_get_feeders(int32_t* result, hnd_error** error)

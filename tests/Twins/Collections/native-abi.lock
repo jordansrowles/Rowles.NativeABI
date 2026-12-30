@@ -4,7 +4,7 @@ col_buffer	S:col_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size
 col_guid	S:col_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
 col_str	S:col_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
 col_abi_version	X:col_abi_version	int32_t col_abi_version(int32_t* major, int32_t* minor, int32_t* patch, col_error** error)
-col_buffer_free	X:col_buffer_free	int32_t col_buffer_free(const col_buffer* buffer, col_error** error)
+col_buffer_free	X:col_buffer_free	int32_t col_buffer_free(col_buffer* buffer, col_error** error) | buffer=Ref
 col_cancel_new	X:col_cancel_new	int32_t col_cancel_new(col_cancel** result, col_error** error) | owned, required result
 col_cancel_trigger	X:col_cancel_trigger	int32_t col_cancel_trigger(col_cancel* cancel, col_error** error) | cancel=required
 col_error_detail	X:col_error_detail	int32_t col_error_detail(col_error* failure, col_buffer* result, col_error** error) | failure=required, required result, result text

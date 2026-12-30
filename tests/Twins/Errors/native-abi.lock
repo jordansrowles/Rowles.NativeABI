@@ -4,7 +4,7 @@ err_buffer	S:err_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size
 err_guid	S:err_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
 err_str	S:err_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
 err_abi_version	X:err_abi_version	int32_t err_abi_version(int32_t* major, int32_t* minor, int32_t* patch, err_error** error)
-err_buffer_free	X:err_buffer_free	int32_t err_buffer_free(const err_buffer* buffer, err_error** error)
+err_buffer_free	X:err_buffer_free	int32_t err_buffer_free(err_buffer* buffer, err_error** error) | buffer=Ref
 err_cancel_new	X:err_cancel_new	int32_t err_cancel_new(err_cancel** result, err_error** error) | owned, required result
 err_cancel_trigger	X:err_cancel_trigger	int32_t err_cancel_trigger(err_cancel* cancel, err_error** error) | cancel=required
 err_error_detail	X:err_error_detail	int32_t err_error_detail(err_error* failure, err_buffer* result, err_error** error) | failure=required, required result, result text

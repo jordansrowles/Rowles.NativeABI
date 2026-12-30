@@ -4,7 +4,7 @@ ops_buffer	S:ops_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size
 ops_guid	S:ops_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
 ops_str	S:ops_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
 ops_abi_version	X:ops_abi_version	int32_t ops_abi_version(int32_t* major, int32_t* minor, int32_t* patch, ops_error** error)
-ops_buffer_free	X:ops_buffer_free	int32_t ops_buffer_free(const ops_buffer* buffer, ops_error** error)
+ops_buffer_free	X:ops_buffer_free	int32_t ops_buffer_free(ops_buffer* buffer, ops_error** error) | buffer=Ref
 ops_cancel_new	X:ops_cancel_new	int32_t ops_cancel_new(ops_cancel** result, ops_error** error) | owned, required result
 ops_cancel_trigger	X:ops_cancel_trigger	int32_t ops_cancel_trigger(ops_cancel* cancel, ops_error** error) | cancel=required
 ops_count_ducks_finish	X:ops_count_ducks_finish	int32_t ops_count_ducks_finish(ops_operation* operation, int32_t* result, ops_error** error) | finishes ops_count_ducks_start

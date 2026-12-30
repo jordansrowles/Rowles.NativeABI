@@ -2,6 +2,7 @@
 
 internal sealed class Export
 {
+    public NativeFunction Function;
     public string Symbol;
     public string Target;
     public string Kind;

@@ -201,7 +201,10 @@ internal static class ExportWriter
             + "    private static void body_" + symbol + "(" + csParameters + ")\n    {\n"
             + body + "    }\n";
         var signature = "int32_t " + symbol + "(" + string.Concat(native.Select(n => (n.CType.Contains("$") ? n.CType.Replace("$", n.Name) : n.CType + " " + n.Name) + ", ")) + mapper.Prefix + "error** error)";
-        return new Export { Symbol = symbol, Identity = identity, CSignature = signature + (detail.Length == 0 ? "" : " | " + detail),
+        var function = NativeFunction.Describe(symbol, mapper.Prefix, native);
+        if (function != null && function.Prototype() != signature)
+            throw new System.IO.InvalidDataException("Native declaration differs for " + symbol);
+        return new Export { Function = function, Symbol = symbol, Identity = identity, CSignature = signature + (detail.Length == 0 ? "" : " | " + detail),
             Target = ManifestBuilder.Target(member), Kind = origin == "written" ? ManifestBuilder.Kind(member) : "projection",
             Dependencies = mapper.Dependencies.ToArray(), CsCode = cs, Origin = origin, Header = summary
             + (detail.Length == 0 ? "" : "/* " + detail.Replace("*/", "* /") + " */\n") + (mapper.Prefix + "api ").ToUpperInvariant() + signature + ";\n" };

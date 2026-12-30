@@ -19,8 +19,11 @@ namespace Rowles.NativeABI.Generator;
 /// Symbols are pinned by native-abi.lock, keyed by the managed member rather than by declaration order.
 /// </summary>
 [Generator]
-public sealed class NativeABIGenerator : IIncrementalGenerator
+public sealed partial class NativeABIGenerator : IIncrementalGenerator
 {
+    // The trial harness supplies this in its own compilation. No observer in the analyser.
+    static partial void Inspect(IEnumerable<NativeFunction> functions);
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var locked = context.AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider)
@@ -534,6 +537,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         }
         if ((strict || frozen) && original != candidate)
             throw new InvalidDataException("Release requires the exact generated contract.");
+        Inspect(exports.Where(e => e.Function != null).Select(e => e.Function));
         var header = HeaderWriter.Write(library, mapper, layouts, enums, exports);
         var cs = new StringBuilder("internal static unsafe class NativeExports\n{\n");
         foreach (var e in exports.OrderBy(e => e.Symbol, StringComparer.Ordinal)) cs.Append(e.CsCode);

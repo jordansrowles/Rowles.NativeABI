@@ -361,7 +361,7 @@ internal sealed class TypeMapper
         m = new Marshalled();
         if (TryPlain(t, out var c, out var cs))
         {
-            m.Parameters.Add(new NativeParameter { CType = c, CsType = cs, Name = name });
+            m.Parameters.Add(new NativeParameter { Value = t.SpecialType == SpecialType.System_Int32 ? NativeValue.Int32 : null, CType = c, CsType = cs, Name = name });
             m.Argument = ToManaged(t, name);
             return null;
         }
@@ -458,7 +458,7 @@ internal sealed class TypeMapper
         }
         if (TryHandle(t, out c))
         {
-            m.Parameters.Add(new NativeParameter { CType = c + "*", CsType = "nint", Name = name });
+            m.Parameters.Add(new NativeParameter { Value = new NativeValue(NativeKind.Handle, 1, c), CType = c + "*", CsType = "nint", Name = name });
             m.Argument = "global::Rowles.NativeABI.Runtime.NativeHandles." + (nullable && t.IsReferenceType ? "GetOptional" : "Get") + "<" + Cs(t) + ">(" + name + ", \"" + name + "\")";
             return null;
         }
@@ -500,10 +500,10 @@ internal sealed class TypeMapper
 
     public string TryOut(ITypeSymbol t, bool owns, string name, string value, MarshalledReturn made)
     {
-        void Out(string cType, string csType, string n, string store)
+        void Out(string cType, string csType, string n, string store, NativeValue type = null)
         {
             if (cType == Prefix + "buffer") Dependencies.Add(cType);
-            made.Parameters.Add(new NativeParameter { CType = cType + "*", CsType = csType + "*", Name = n });
+            made.Parameters.Add(new NativeParameter { Value = type, CType = cType + "*", CsType = csType + "*", Name = n });
             made.Check += "if (" + n + " == null) throw new global::System.ArgumentNullException(\"" + n + "\"); ";
             var staged = "staged__" + n;
             made.Declare += csType + " " + staged + " = default; ";
@@ -515,7 +515,7 @@ internal sealed class TypeMapper
                 made.Cleanup += "global::Rowles.NativeABI.Runtime.NativeHandles.Rollback(" + staged + "); ";
         }
         if (IsUtf16(t)) made.Elements.Add(name + " UTF-16 unit");
-        if (TryPlain(t, out var c, out var cs)) { Out(c, cs, name, FromManaged(t, value)); return null; }
+        if (TryPlain(t, out var c, out var cs)) { Out(c, cs, name, FromManaged(t, value), t.SpecialType == SpecialType.System_Int32 ? NativeValue.Int32Output : null); return null; }
         if (_structs.TryGetValue(t, out var st))
         {
             Dependencies.Add(st.Name);
@@ -528,7 +528,8 @@ internal sealed class TypeMapper
         if (t.SpecialType == SpecialType.System_String || t is IArrayTypeSymbol { IsSZArray: true } bytes && bytes.ElementType.SpecialType == SpecialType.System_Byte)
         {
             made.Elements.Add(name + (t.SpecialType == SpecialType.System_String ? " text" : " bytes"));
-            Out(Prefix + "buffer", "global::Rowles.NativeABI.Runtime.NativeBuffer", name, "global::Rowles.NativeABI.Runtime.NativeBuffer.From(" + value + ")");
+            Out(Prefix + "buffer", "global::Rowles.NativeABI.Runtime.NativeBuffer", name, "global::Rowles.NativeABI.Runtime.NativeBuffer.From(" + value + ")",
+                t.SpecialType == SpecialType.System_String ? new NativeValue(NativeKind.Utf8Buffer, 1, Prefix + "buffer", Prefix + "buffer_free") : null);
             return null;
         }
         if (t.ToDisplayString() == "System.Guid")

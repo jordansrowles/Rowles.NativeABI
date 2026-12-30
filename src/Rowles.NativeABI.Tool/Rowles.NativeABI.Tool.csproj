@@ -2,7 +2,9 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
-    <IsPackable>false</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>nativeabi</ToolCommandName>
+    <Description>Write the C header and check the C API of a library that uses Rowles.NativeABI.</Description>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Rowles.NativeABI.Generator/Contracts/*.cs" LinkBase="Contracts" />

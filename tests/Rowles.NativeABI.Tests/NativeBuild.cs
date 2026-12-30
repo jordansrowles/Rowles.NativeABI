@@ -11,6 +11,7 @@ internal sealed class NativeBuild
     private const string Version = "0.1.0";
     public static readonly string Framework = $"net{Environment.Version.Major}.0";
     public static readonly string Rid = RuntimeInformation.RuntimeIdentifier;
+    private static readonly string s_tools = Path.Combine(Output, "tools");
     private static readonly Lock s_log = new();
     private static readonly Lazy<Task> s_package = new(Pack);
     private static readonly string[] s_settings = ["-c", "Release", "-m:2", "-p:NuGetAudit=false", "-p:ArtifactsPath=" + Path.Combine(Output, "build")];
@@ -40,12 +41,15 @@ internal sealed class NativeBuild
             <configuration>
               <packageSources><clear /><add key="local" value="{feed}" /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources>
               <packageSourceMapping>
-                <packageSource key="local"><package pattern="Rowles.NativeABI" /></packageSource>
+                <packageSource key="local"><package pattern="Rowles.NativeABI" /><package pattern="Rowles.NativeABI.*" /></packageSource>
                 <packageSource key="nuget.org"><package pattern="*" /></packageSource>
               </packageSourceMapping>
             </configuration>
             """);
-        await Run(Repository.Root, "dotnet", ["pack", "src/Rowles.NativeABI", .. s_settings, "-o", feed]);
+        foreach (string project in new[] { "src/Rowles.NativeABI", "src/Rowles.NativeABI.Tool" })
+            await Run(Repository.Root, "dotnet", ["pack", project, .. s_settings, "-o", feed]);
+        await Run(Output, "dotnet", "tool", "install", "Rowles.NativeABI.Tool", "--version", Version, "--framework", Framework,
+            "--tool-path", s_tools, "--configfile", Path.Combine(Output, "nuget.config"));
     }
 
     /// <summary>Runs a program and requires it to succeed.</summary>
@@ -56,6 +60,8 @@ internal sealed class NativeBuild
             WorkingDirectory = directory, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true
         };
+        // An installed tool does not find .NET if it is in a folder of the user's own.
+        start.Environment["DOTNET_ROOT"] = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", ".."));
         using var process = Process.Start(start)!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(command == "dotnet" ? TimeSpan.FromMinutes(15) : TimeSpan.FromMinutes(5));
@@ -164,7 +170,7 @@ internal sealed class NativeBuild
     private static string Managed(string project, string assembly) =>
         Path.Combine(Output, "build", "bin", Path.GetFileNameWithoutExtension(project), $"release_{Framework}_{Rid}", assembly + ".dll");
 
-    /// <summary>Runs the tool from the package.</summary>
-    public static Task<string> Tool(params string[] arguments) => Run(Output, "dotnet",
-        [Path.Combine(Packages, "rowles.nativeabi", Version, "tools", Framework, "Rowles.NativeABI.Tool.dll"), .. arguments]);
+    /// <summary>Runs the tool that was installed from its package.</summary>
+    public static Task<string> Tool(params string[] arguments) =>
+        Run(Output, Path.Combine(s_tools, OperatingSystem.IsWindows() ? "nativeabi.exe" : "nativeabi"), arguments);
 }

@@ -24,12 +24,10 @@ You need the .NET SDK, the Native AOT prerequisites and a C compiler. On Linux x
 
 ```sh
 cd examples/LineIndex
-bin=../../artifacts/bin
 out=../../artifacts/lines
 dotnet publish -c Release -f net10.0 -r linux-x64 -o $out
-dotnet build ../../src/Rowles.NativeABI.Tool -c Release -f net10.0
-dotnet $bin/Rowles.NativeABI.Tool/release_net10.0/Rowles.NativeABI.Tool.dll header \
-  $bin/LineIndex/release_net10.0_linux-x64/lines.dll $out/lines.h
+dotnet run --project ../../src/Rowles.NativeABI.Tool -c Release -f net10.0 -- \
+  header ../../artifacts/bin/LineIndex/release_net10.0_linux-x64/lines.dll $out/lines.h
 cc -std=c11 -I$out lines.c -L$out -l:lines.so '-Wl,-rpath,$ORIGIN' -o $out/lines
 $out/lines README.md
 $out/lines README.md find "Run it"

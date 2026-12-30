@@ -14,6 +14,7 @@
 - Check committed ABI locks and published exports, inspect projection reports and review implementation or reachability changes in CI. ([4a52f16cd](https://github.com/jordansrowles/LeanCorpus/commit/4a52f16cd))
 - Query the ABI version, copy typed lists in bulk and pass primitive callbacks, GUIDs, enum arrays and exact microsecond durations. ([1b32383e7](https://github.com/jordansrowles/LeanCorpus/commit/1b32383e7))
 - The LineIndex example shows how to expose a .NET library to C, read UTF-8 text by line number and copy search results into a caller's buffer. ([cecec5fd4](https://github.com/jordansrowles/LeanCorpus/commit/cecec5fd4b272007c85956985878b427c49a62d1))
+- Install the tool with `dotnet tool install --global Rowles.NativeABI.Tool` and run it as `nativeabi`. It writes the header, keeps the lock file and checks published libraries. Use the same version as the package.
 - Put the attributes inside the library or in a separate project and get the same C API. The header now has the library's comments either way. Turn on `GenerateDocumentationFile` in the library to include them.
 - On Windows, publishing places the import library beside the DLL for C and C++ clients. ([e9793bc07](https://github.com/jordansrowles/LeanCorpus/commit/e9793bc077f833210c524e43cfb877a765c72fec))
 

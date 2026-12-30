@@ -1,0 +1,16 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <!-- The two packages share a version, because the tool reads what the generator wrote. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>Jordan Rowles</Authors>
+    <PackageProjectUrl>https://github.com/jordansrowles/Rowles.NativeABI</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/jordansrowles/Rowles.NativeABI</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENCE</PackageLicenseFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../README.md;$(MSBuildThisFileDirectory)../LICENCE" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+</Project>

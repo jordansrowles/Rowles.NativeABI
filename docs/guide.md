@@ -56,10 +56,10 @@ public static class Feeding
 Build it, write the header, accept the API and publish. On Linux x64:
 
 ```sh
+dotnet tool install --global Rowles.NativeABI.Tool
 dotnet build -c Release
-tool="$HOME/.nuget/packages/rowles.nativeabi/0.1.0/tools/net10.0/Rowles.NativeABI.Tool.dll"
-dotnet "$tool" header bin/Release/net10.0/Park.dll park.h
-dotnet "$tool" accept bin/Release/net10.0/Park.dll native-abi.lock
+nativeabi header bin/Release/net10.0/Park.dll park.h
+nativeabi accept bin/Release/net10.0/Park.dll native-abi.lock
 dotnet publish -c Release -r linux-x64 -o out
 ```
 
@@ -250,11 +250,14 @@ A method with a `CancellationToken` takes a `park_cancel`. Make one with `park_c
 parameters, name or ownership. It warns about functions that are new. Rebuild and accept those:
 
 ```sh
-dotnet "$tool" accept "$dll" native-abi.lock
+nativeabi accept "$dll" native-abi.lock
 ```
 
-`$tool` is `tools/net10.0/Rowles.NativeABI.Tool.dll` in the package, and `$dll` is the managed DLL from the build. The
-tool loads the DLL, so only use it on libraries that you trust.
+`$dll` is the managed DLL from the build. The tool loads it, so only use the tool on libraries that you trust. Run
+`nativeabi` on its own to see every command.
+
+Use the same version of the tool and the package. To keep the version with your code, install the tool without
+`--global`. That adds it to a manifest that you can commit, and the command is then `dotnet nativeabi`.
 
 - A new overload does not change the names that are already in the lock.
 - Enum constants keep their C values if you renumber them in C#.
@@ -265,9 +268,9 @@ The lock cannot see a change of behaviour, such as seconds becoming milliseconds
 each function with the last version you approved:
 
 ```sh
-dotnet "$tool" review "$dll" candidate.tsv -             # the first time
-dotnet "$tool" accept-review candidate.tsv reviewed.tsv
-dotnet "$tool" review "$dll" candidate.tsv reviewed.tsv  # after a change
+nativeabi review "$dll" candidate.tsv -             # the first time
+nativeabi accept-review candidate.tsv reviewed.tsv
+nativeabi review "$dll" candidate.tsv reviewed.tsv  # after a change
 ```
 
 Add paths of other DLLs to include them. It compares compiled code, so keep the SDK and settings the same. It can miss
@@ -279,7 +282,7 @@ Normally, new public members join the C API. Once other people depend on it, you
 what to publish:
 
 ```sh
-dotnet "$tool" select "$dll" candidate.lock 1.0.0 park_feed_duration 'park_gate_*'
+nativeabi select "$dll" candidate.lock 1.0.0 park_feed_duration 'park_gate_*'
 ```
 
 Name functions, use a prefix with `*`, or use `--all`. The functions and types that they need come with them. Check the
@@ -293,7 +296,7 @@ New members now stay out of the C API, and the build fails if anything in the fi
 API, build with `-p:NativeABIMode=Discovery`, select everything again into a new file, and compare the two:
 
 ```sh
-dotnet "$tool" diff native-abi.lock candidate.lock --strict
+nativeabi diff native-abi.lock candidate.lock --strict
 ```
 
 It fails if a program could break. With `--strict` it also fails for changes that need a look: another method behind
@@ -306,9 +309,9 @@ stays the same if only the .NET side changes.
 
 ```sh
 dotnet publish -c Release -r linux-x64 -p:NativeABIRequireLock=true
-dotnet "$tool" header "$dll" park.h
-dotnet "$tool" verify "$dll" "$library" park.h native-abi.lock
-dotnet "$tool" review "$dll" candidate.tsv reviewed.tsv --strict
+nativeabi header "$dll" park.h
+nativeabi verify "$dll" "$library" park.h native-abi.lock
+nativeabi review "$dll" candidate.tsv reviewed.tsv --strict
 ```
 
 `NativeABIRequireLock` fails the build if the lock file is missing or has changes that are not committed. `verify`

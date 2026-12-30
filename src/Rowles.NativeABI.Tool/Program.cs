@@ -4,6 +4,29 @@ using Rowles.NativeABI.Contracts;
 using Rowles.NativeABI.Tool;
 using Rowles.NativeABI.Tool.Review;
 
+const string usage = """
+    Usage: nativeabi <command>
+
+      header <assembly> <header>                     Write the C header
+      accept <assembly> <lock>                       Save the C API as the one to keep compatible
+      verify <assembly> <library> <header> <lock>    Check a published library
+      report <assembly>                              List what was exported, and what was left out and why
+
+      select <assembly> <new lock> <version> <functions, prefix* or --all>    Choose the functions of a frozen API
+      diff <old lock> <new lock> [--strict]                                   Compare two frozen APIs
+
+      review <assembly> <new review> <old review or -> [dependencies] [--strict]    Find functions whose code changed
+      accept-review <new review> <old review>                                       Approve those changes
+
+    The assembly is the managed DLL from the build. It is loaded, so only use one that you trust.
+    Add --json for output that another program can read.
+    """;
+if (args is [] or ["--help" or "-h" or "help"])
+{
+    await Console.Out.WriteLineAsync(usage);
+    return 0;
+}
+
 bool json = args.Contains("--json");
 bool strict = args.Contains("--strict");
 args = args.Where(arg => arg is not ("--json" or "--strict")).ToArray();
@@ -33,7 +56,7 @@ try
         return 0;
     }
     if (args is not (["select", _, _, _, _, ..] or ["header" or "accept", _, _] or ["report", _] or ["verify", _, _, _, _] or ["review", _, _, _, ..]))
-        throw new ArgumentException("Use select <assembly> <new file> <abi version> <symbols or --all>, diff <previous> <candidate>, header <assembly> <header>, accept <assembly> <lock>, report <assembly>, verify <assembly> <binary> <header> <lock>, review <assembly> <candidate> <baseline or -> [dependencies...] or accept-review <candidate> <baseline>.");
+        throw new ArgumentException("That command or its arguments are not right.\n\n" + usage);
     var library = Assembly.LoadFrom(Path.GetFullPath(args[1]));
     var text = library.GetType("Rowles.NativeABI.Runtime.NativeABIText", true)!;
     if (text.GetMethod("VerifyLayouts")!.Invoke(null, null) is string { Length: > 0 } bad)

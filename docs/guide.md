@@ -127,7 +127,7 @@ If a result can be disposed, the build asks who owns it:
 | Nullable number or enum | A pointer that may be `NULL`. A result has a `has_result` flag |
 | Array or list as input | A pointer and a count of items |
 | Array or list as a result | A list handle |
-| Span or memory of numbers as a result | A buffer in native byte order. Its length is in bytes |
+| `byte[]`, or a span or memory of numbers, as a result | A buffer in native byte order. Its length is in bytes |
 | Tuple | One result for each item |
 | Class or interface | A handle. A handle for a type also works where its base type or interface is expected |
 

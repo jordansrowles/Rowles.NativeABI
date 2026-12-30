@@ -3,7 +3,7 @@ namespace Parks.Collections;
 /// <summary>A list of each type of number, which counts up from one.</summary>
 public static class Rows
 {
-    public static byte[] Bytes(int count) => Make(count, value => (byte)value);
+    public static List<byte> Bytes(int count) => [.. Make(count, value => (byte)value)];
     public static sbyte[] SmallNumbers(int count) => Make(count, value => (sbyte)-value);
     public static short[] Shorts(int count) => Make(count, value => (short)-value);
     public static ushort[] UnsignedShorts(int count) => Make(count, value => (ushort)value);

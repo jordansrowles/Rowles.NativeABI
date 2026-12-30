@@ -88,7 +88,8 @@ Pointers and lengths must be valid. The library cannot check them, and a bad one
 Keep the library loaded until the program ends. If the program forks, load the library in the child, or start a new
 process. After a fork on Linux, a library that was already used returns `PARK_STATUS_FORKED`.
 
-On Windows, publishing puts the import library (`Park.lib`) beside the DLL.
+On Windows, publishing puts the import library (`Park.lib`) beside the DLL. On Linux, .NET 10 calls the library
+`Park.so` and .NET 11 calls it `libPark.so`. Set `UseNativeLibPrefix` to `false` in the project to keep the old name.
 
 ## Handles and ownership
 

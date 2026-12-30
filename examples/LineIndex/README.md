@@ -35,4 +35,6 @@ $out/lines README.md
 $out/lines README.md find "Run it"
 ```
 
+If you change `net10.0` to `net11.0`, the library is called `liblines.so`.
+
 The [native tests](../../docs/testing.md) build and run the same program on Linux and Windows.

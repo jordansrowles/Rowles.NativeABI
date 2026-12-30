@@ -12,8 +12,8 @@ public sealed class NativeStyleTests
         string folder = Path.Combine(TwinSets.Root, set), contract = Path.Combine(folder, "native-abi.lock");
         string[] libraries = await Task.WhenAll(new[] { "Inside", "Outside" }.Select(style =>
             NativeBuild.Publish(Path.Combine(folder, style, $"{set}.{style}.csproj"), $"{set}.{style}", contract)));
-        string header = Path.ChangeExtension(libraries[0], ".h");
-        Assert.Equal(await Read(header), await Read(Path.ChangeExtension(libraries[1], ".h")));
+        string header = Path.Combine(Path.GetDirectoryName(libraries[0])!, set + ".Inside.h");
+        Assert.Equal(await Read(header), await Read(Path.Combine(Path.GetDirectoryName(libraries[1])!, set + ".Outside.h")));
 
         await NativeBuild.Run(NativeBuild.Output, NativeBuild.Python, Path.Combine(TwinSets.Root, "check.py"), libraries[0], libraries[1], header);
 

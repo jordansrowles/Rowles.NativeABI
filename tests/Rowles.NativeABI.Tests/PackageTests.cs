@@ -31,7 +31,7 @@ public sealed class PackageTests
         await NativeBuild.Tool("header", managed, Local("out/park.h"));
         Assert.Contains("/** How long it takes to feed the ducks, in seconds. */", await File.ReadAllTextAsync(Local("out/park.h"), cancel));
 
-        string program = await NativeBuild.Compile(Local("out/Park" + NativeBuild.Extension), Local("main.c"), cpp: false);
+        string program = await NativeBuild.Compile(NativeBuild.Library(Local("out"), "Park"), Local("main.c"), cpp: false);
         Assert.Equal("180 seconds", (await NativeBuild.Run(folder.Path, program)).Trim());
     }
 }

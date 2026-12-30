@@ -21,7 +21,6 @@ internal sealed class NativeBuild
     static NativeBuild() => WindowsCompiler.Prepare();
 
     public static string Python => OperatingSystem.IsWindows() ? "python" : "python3";
-    public static string Extension => OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsMacOS() ? ".dylib" : ".so";
     public static string Output => Path.Combine(Repository.Root, "artifacts", "native", Framework);
     /// <summary>The settings that find the packed library. Packs it first.</summary>
     public static async Task<string> Feed()
@@ -111,7 +110,14 @@ internal sealed class NativeBuild
         string directory = Path.Combine(Output, name ?? Path.GetFileNameWithoutExtension(project));
         await Dotnet("publish", project, [.. options, "-o", directory]);
         await Tool("header", Managed(project, assembly), Path.Combine(directory, assembly + ".h"));
-        return Path.Combine(directory, assembly + Extension);
+        return Library(directory, assembly);
+    }
+
+    /// <summary>Finds a published library. Since .NET 11 its name starts with lib, except on Windows.</summary>
+    public static string Library(string directory, string assembly)
+    {
+        string extension = OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsMacOS() ? ".dylib" : ".so";
+        return Assert.Single(new[] { "", "lib" }.Select(prefix => Path.Combine(directory, prefix + assembly + extension)), File.Exists);
     }
 
     private static async Task Dotnet(string command, string project, params string[] options)

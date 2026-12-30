@@ -70,6 +70,8 @@ int main(void) {
 cc -I. main.c -Lout -l:Park.so '-Wl,-rpath,$ORIGIN/out' -o main && ./main
 ```
 
+With .NET 11 the library is called `libPark.so`, so use `-lPark` instead of `-l:Park.so`.
+
 Commit `native-abi.lock`. Later builds compare themselves with it and fail if a change would break a program that
 uses the library.
 

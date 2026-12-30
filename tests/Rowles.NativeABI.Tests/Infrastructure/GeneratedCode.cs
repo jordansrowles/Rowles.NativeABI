@@ -30,12 +30,10 @@ internal static class GeneratedCode
     {
         var driver = Driver(baseline, frozen).RunGeneratorsAndUpdateCompilation(Compile(source), out var compilation, out var diagnostics);
         var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error || d.Id == "CS8785").ToArray();
-        if (expected == null)
-        {
-            Assert.Empty(errors);
-            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
-        }
+        if (expected == null) Assert.Empty(errors);
         else Assert.Contains(errors, d => d.Id == expected);
+        // A mistake must not also give errors about the support code, which hide the one that explains it.
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
         string Field(string name) => (string?)compilation.GetTypeByMetadataName("Rowles.NativeABI.Runtime.NativeABIText")?
             .GetMembers(name).OfType<IFieldSymbol>().Single().ConstantValue ?? "";
         return new(Field("Header"), Field("Lock"), string.Join("\n", driver.GetRunResult().GeneratedTrees),

@@ -97,7 +97,7 @@ uses the library.
 | `NativeHandle("park_can")` | class | Names a class that only exists for C |
 | `NativeStruct("park_spot")` | struct | Passes a struct by its fields. See [structs](#structs) |
 | `NativeContract("park_open")` | assembly | Says who owns a result with `Owns`, and notes units with `Meaning` |
-| `NativeStatusMap(typeof(ParkException), 100)` | assembly | Gives an exception a status of its own |
+| `NativeStatusMap(typeof(ParkException), 100, "park")` | assembly | Gives an exception a status of its own |
 | `NativeSynchronous` | parameter | Allows a callback |
 | `NativeProgress` | `out` parameter | Stores the value even if the call fails |
 
@@ -280,6 +280,11 @@ later versions can add fields at the end.
 | 14 | The process was forked after the library was used |
 | 99 | Any other exception |
 | 100 and up | Yours, with `NativeStatusMap` |
+
+`NativeStatusMap(typeof(ParkException), 100, "park")` gives C programs `PARK_STATUS_PARK`. Several exceptions can share a
+status if they use the same name. To use one of the general statuses, leave out the name:
+`NativeStatusMap(typeof(GateStuckException), 12)`. Types that derive from the exception get the same status, unless they
+have a rule of their own.
 
 `park_error_message` gives the message and `park_error_detail` gives the full exception.
 

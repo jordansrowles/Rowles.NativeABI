@@ -33,3 +33,4 @@
 - `ClosedBy` can name a method of the type or an adapter that takes the object, and the handle is released after it succeeds. A function that cannot take the handle fails the build. Before, it was accepted and nothing could release the object.
 - A method that is left out no longer adds the types of its parameters to the header. `report` lists every member that is left out, including name clashes.
 - Parameters, results and fields can have any C# name. Names such as `sizeT` or `concept` no longer break the header in C or C++20, and a method whose parameters would share a C name is exported instead of left out.
+- A mistake in `NativeStatusMap` is explained where it is, and no longer comes with errors about missing partial methods. Exceptions can share a status.

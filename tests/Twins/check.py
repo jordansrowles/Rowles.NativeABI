@@ -50,6 +50,8 @@ class Library:
         self.handles = set(re.findall(r"^typedef struct (\w+) \1;", text, re.M)) | {"void"}
         self.sizes = {name: int(size) for name, size in re.findall(r"sizeof\((\w+)\) == (\d+)", text)}
         self.sized = set(re.findall(r"^typedef struct (\w+) \{\n +uint32_t struct_size;", text, re.M))
+        # The header says which functions release the handle that they are given.
+        self.closers = set(re.findall(rf"^/\* (?:[^\n]*, )?closes \w+\b[^\n]*\*/\n[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\(", text, re.M))
         self.functions = {}
         for name, parameters in re.findall(rf"^[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\((.*)\);$", text, re.M):
             # Commas inside a callback's own parameter list do not separate parameters.
@@ -187,7 +189,7 @@ def refusals(library):
 def uses(library):
     """Calls every function with ordinary values, on every kind of object that the library can make."""
     answers, made = [], {}
-    skipped = {"free", "buffer_free", "live_handles"}
+    skipped = {"free", "buffer_free", "live_handles"} | library.closers
     constructors = [name for name in library.functions if re.search(r"(^|_)new(_|$)", name)]
     others = [name for name in library.functions if name not in constructors and name not in skipped
               and not any(parameter.type == "void*" and parameter.name in name for parameter in library.functions[name])]

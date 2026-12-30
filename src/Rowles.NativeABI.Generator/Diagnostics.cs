@@ -15,5 +15,6 @@ internal static class Diagnostics
     internal static readonly DiagnosticDescriptor TypeGrew = Rule("NABI009", "'{0}' gained {1}; programs built earlier do not know it", DiagnosticSeverity.Warning);
     internal static readonly DiagnosticDescriptor Renumbered = Rule("NABI010", "'{0}' was renumbered in C#; its C values stay as locked", DiagnosticSeverity.Warning);
     internal static readonly DiagnosticDescriptor NoLibrary = Rule("NABI011", "Add [assembly: NativeLibrary(\"prefix\")]", DiagnosticSeverity.Error);
+    internal static readonly DiagnosticDescriptor BadStatus = Rule("NABI012", "The status of '{0}' cannot be used: {1}", DiagnosticSeverity.Error);
     internal static readonly DiagnosticDescriptor Duplicate = Rule("NABI006", "Two members would export the C symbol '{0}'", DiagnosticSeverity.Error);
 }

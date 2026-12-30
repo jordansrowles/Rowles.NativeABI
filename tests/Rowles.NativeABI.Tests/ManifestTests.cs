@@ -74,7 +74,7 @@ public sealed class ManifestTests
         var result = Driver(Selected.Value).WithUpdatedAnalyzerConfigOptions(new FrozenOptions(setting))
             .RunGenerators(Compile(Surface), TestContext.Current.CancellationToken).GetRunResult();
         Assert.Contains(result.Diagnostics, d => d.Id == "NABI001" && d.GetMessage().Contains(message, StringComparison.Ordinal));
-        Assert.Empty(result.GeneratedTrees);
+        Assert.Equal("NativeHooks.g.cs", Path.GetFileName(Assert.Single(result.GeneratedTrees).FilePath));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class ManifestTests
         var result = Driver(Selected.Value, frozen: true).AddAdditionalTexts([new Baseline(Selected.Value)])
             .RunGenerators(Compile(Surface), TestContext.Current.CancellationToken).GetRunResult();
         Assert.Contains(result.Diagnostics, d => d.Id == "NABI001" && d.GetMessage().Contains("multiple baselines", StringComparison.Ordinal));
-        Assert.Empty(result.GeneratedTrees);
+        Assert.Equal("NativeHooks.g.cs", Path.GetFileName(Assert.Single(result.GeneratedTrees).FilePath));
     }
 
     [Fact]

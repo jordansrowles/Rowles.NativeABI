@@ -72,9 +72,8 @@ internal static class TwoStyles
         if (baseline != null) files = [.. files, new Baseline(baseline)];
         var driver = CSharpGeneratorDriver.Create([new NativeABIGenerator().AsSourceGenerator()], files, s_parse, new StyleOptions(frozen));
         driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var reported);
-        var errors = reported.Where(d => d.Severity == DiagnosticSeverity.Error || d.Id == "CS8785").ToArray();
-        // The generator writes no code after an error, and then the support code cannot compile.
-        if (errors.Length == 0) errors = [.. output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
+        var errors = reported.Where(d => d.Severity == DiagnosticSeverity.Error || d.Id == "CS8785")
+            .Concat(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)).ToArray();
         string Field(string name, string type = "NativeABIText") => (string?)output.GetTypeByMetadataName("Rowles.NativeABI.Runtime." + type)?
             .GetMembers(name).OfType<IFieldSymbol>().SingleOrDefault()?.ConstantValue ?? "";
         return new(Field("Header"), Field("Lock"), Field("Manifest"), Field("Skipped"), Field("Report"), Field("ContractHash", "NativeHooks"),

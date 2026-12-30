@@ -8,7 +8,6 @@ namespace Rowles.NativeABI.Tests;
 /// <remarks>Everything goes below artifacts/native, in a folder for each framework, so both frameworks can be tested at the same time.</remarks>
 internal sealed class NativeBuild
 {
-    private const string Version = "0.1.0";
     public static readonly string Framework = $"net{Environment.Version.Major}.0";
     public static readonly string Rid = RuntimeInformation.RuntimeIdentifier;
     private static readonly string s_tools = Path.Combine(Output, "tools");
@@ -48,7 +47,7 @@ internal sealed class NativeBuild
             """);
         foreach (string project in new[] { "src/Rowles.NativeABI", "src/Rowles.NativeABI.Tool" })
             await Run(Repository.Root, "dotnet", ["pack", project, .. s_settings, "-o", feed]);
-        await Run(Output, "dotnet", "tool", "install", "Rowles.NativeABI.Tool", "--version", Version, "--framework", Framework,
+        await Run(Output, "dotnet", "tool", "install", "Rowles.NativeABI.Tool", "--prerelease", "--framework", Framework,
             "--tool-path", s_tools, "--configfile", Path.Combine(Output, "nuget.config"));
     }
 

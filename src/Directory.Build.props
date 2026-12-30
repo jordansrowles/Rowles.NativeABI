@@ -2,7 +2,7 @@
   <Import Project="../Directory.Build.props" />
   <!-- The two packages share a version, because the tool reads what the generator wrote. -->
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>$(NativeABIVersion)</Version>
     <Authors>Jordan Rowles</Authors>
     <PackageProjectUrl>https://github.com/jordansrowles/Rowles.NativeABI</PackageProjectUrl>
     <RepositoryUrl>https://github.com/jordansrowles/Rowles.NativeABI</RepositoryUrl>

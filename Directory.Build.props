@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <NativeABIVersion>0.1.0</NativeABIVersion>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

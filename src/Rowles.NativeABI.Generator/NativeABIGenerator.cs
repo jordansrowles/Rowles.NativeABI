@@ -112,7 +112,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         bool operations = AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false).Any(t => t.GetMembers().Any(IsAsync));
         bool Unused(ISymbol symbol) => !operations && symbol.ToDisplayString() == "Rowles.NativeABI.Runtime.NativeOperation";
         var projected = new List<(INamedTypeSymbol Type, string Name, ImmutableHashSet<string> Members)>();
-        var unnamed = new List<INamedTypeSymbol>();
+        var leftOut = new List<(INamedTypeSymbol Type, string Reason)>();
         // From inside a library, a whole-assembly projection also sees the types and functions that only exist for C.
         bool Marked(ISymbol symbol, params string[] names) => symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass?.ContainingAssembly, compilation.Assembly)
             && names.Any(name => a.AttributeClass.ToDisplayString() == "Rowles.NativeABI.Attributes." + name));
@@ -126,7 +126,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             {
                 var type = (INamedTypeSymbol)a.ConstructorArguments[0].Value;
                 if (frozen && !selection.Includes(type)) continue;
-                if (type.IsValueType && !type.IsReadOnly || type.IsUnboundGenericType || !CanBeArgument(type))
+                if (type.IsValueType && !type.IsReadOnly || type.IsUnboundGenericType || !Candidates.CanBeArgument(type))
                 {
                     Fail(type.Name, "use a closed reference type or readonly struct, and no interface with static abstract members", At(a));
                     continue;
@@ -159,17 +159,23 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                     if (frozen && !selection.Includes(type)) continue;
                     var space = type.ContainingNamespace.ToDisplayString();
                     if (hidden.Any(x => space == x || space.StartsWith(x + ".", StringComparison.Ordinal))) continue;
-                    if (type.IsValueType && !type.IsReadOnly || type.TypeKind == TypeKind.Enum || type.TypeKind == TypeKind.Delegate || type.IsGenericType || type.IsRefLikeType) continue;
+                    // These have no handle. Functions that use them bring them along.
+                    if (type.TypeKind == TypeKind.Enum || type.TypeKind == TypeKind.Delegate) continue;
                     if (Marked(type, "NativeHandleAttribute", "NativeStructAttribute")) continue;
                     // A reference assembly has no internal members, so they must not decide whether the type uses up a name.
                     if (type.IsStatic && !type.GetMembers().Any(m => m.DeclaredAccessibility == Accessibility.Public && !IsAdapter(m))) continue;
-                    if (typeof(Attribute).Name == type.BaseType?.Name || IsObsolete(type) || !CanBeArgument(type)) continue;
+                    if (Candidates.Reason(type, compilation) is string reason)
+                    {
+                        // A closed form of a generic type can still have a handle of its own.
+                        if (!frozen && !handles.Keys.Any(t => SymbolEqualityComparer.Default.Equals(t.OriginalDefinition, type))) leftOut.Add((type, reason));
+                        continue;
+                    }
                     var name = library + "_" + TypeMapper.Snake(TypeMapper.Plain(type, strip));
                     if (frozen) name = selection.Handle(type) ?? name;
                     if (!used.Add(name))
                     {
                         name = TypeMapper.Names(library + "_", type, TypeMapper.Nested(type)).Skip(1).FirstOrDefault(used.Add);
-                        if (name == null) { unnamed.Add(type); continue; }
+                        if (name == null) { leftOut.Add((type, "name clash with other types")); continue; }
                     }
                     handles[type] = name;
                     projected.Add((type, name, null));
@@ -301,20 +307,30 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             if (reason != null) Fail(symbol, reason, Declared(symbol, method));
         }
 
-        foreach (var type in unnamed)
+        foreach (var (type, reason) in leftOut)
         {
-            skippedMembers.Append(TypeMapper.Cs(type) + "\tname clash with other types\n");
-            Count(skipped, "name clash");
+            skippedMembers.Append(TypeMapper.Cs(type) + "\t" + reason + "\n");
+            Count(skipped, reason);
         }
         // Name every candidate first: locked names win, then the shortest overload takes the plain name.
         foreach (var (type, prefix, only) in projected)
         {
             string Selection(ISymbol member) => member is IMethodSymbol { MethodKind: MethodKind.Constructor } ? "new" : member.Name;
             if (frozen && !selection.Projects(type)) continue;
-            var available = Members(type, handles).Where(m => Accessors(m).Any() && !IsAdapter(m)).ToList();
+            var members = Candidates.Members(type, handles).Where(m => !IsAdapter(m.Member)).ToList();
+            var available = members.Where(m => m.Reason == null).Select(m => m.Member).Where(m => Accessors(m).Any()).ToList();
             if (only != null)
                 foreach (var missing in only.Except(available.Select(Selection)).OrderBy(v => v, StringComparer.Ordinal))
-                    Fail(missing, "no public member selected", Declared(prefix));
+                    Fail(missing, members.FirstOrDefault(m => m.Reason != null && m.Id != null && (Selection(m.Member) == missing || m.Member.MetadataName == missing)).Reason ?? "no public member selected", Declared(prefix));
+            // A frozen API or a list of names has been chosen by somebody, who knows what is not on it.
+            foreach (var (member, id, reason) in members.Where(m => m.Reason != null && !frozen && (only == null || m.Id != null && only.Contains(Selection(m.Member))))
+                .OrderBy(m => m.Id, StringComparer.Ordinal).ThenBy(m => m.Reason, StringComparer.Ordinal))
+            {
+                if (replacements.ContainsValue(member.ContainingType?.ToDisplayString() + "." + member.Name)) continue;
+                skippedMembers.Append(TypeMapper.Cs(type) + (id == null ? "" : "|" + id) + "\t" + reason + "\n");
+                Count(skipped, id == null ? "members of a type without a handle" : reason);
+                if (id != null) considered++;
+            }
             var candidates = available.Where(m => only == null || only.Contains(Selection(m)))
                 .Where(m => frozen ? Accessors(m).Any(a => selection.Approves(TypeMapper.Cs(type) + "|" + a.Item2)) : !Replaced(m)).ToList();
 
@@ -357,11 +373,15 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                                 continue;
                             }
                         }
+                        // A type that this function is the first to use must not get the same name.
+                        mapper.Functions.Add(symbol);
                         var reason = ExportWriter.Project(mapper, type, prefix, member, accessor, symbol, identity, exports);
                         if (reason != null && (only != null || mapper.Closers.ContainsKey(symbol) || reason == "declare handle ownership" && mapper.RequireOwnership))
                             Fail(symbol, reason, Declared(prefix, member));
                         if (reason != null) skippedMembers.Append(identity + "\t" + reason + "\n");
-                        if (reason == null) taken.Add(symbol); else Count(skipped, reason.StartsWith("type outside", StringComparison.Ordinal) ? "type outside the ABI" : reason.StartsWith("collection of", StringComparison.Ordinal) ? "collection of unsupported type" : reason.StartsWith("optional", StringComparison.Ordinal) ? "optional of unsupported type" : reason.StartsWith("tuple with", StringComparison.Ordinal) ? "tuple with unsupported part" : reason);
+                        if (reason == null) { taken.Add(symbol); continue; }
+                        if (!taken.Contains(symbol)) mapper.Functions.Remove(symbol);
+                        Count(skipped, reason.StartsWith("type outside", StringComparison.Ordinal) ? "type outside the ABI" : reason.StartsWith("collection of", StringComparison.Ordinal) ? "collection of unsupported type" : reason.StartsWith("optional", StringComparison.Ordinal) ? "optional of unsupported type" : reason.StartsWith("tuple with", StringComparison.Ordinal) ? "tuple with unsupported part" : reason);
                     }
                 }
             }
@@ -493,44 +513,17 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
     }
 
     private static void Count(IDictionary<string, int> d, string key) { d.TryGetValue(key, out var n); d[key] = n + 1; }
-    /// <summary>C# can call a static member of an interface that types implement only through a type parameter.</summary>
-    private static bool IsStaticVirtual(ISymbol member) => member.IsStatic && (member.IsAbstract || member.IsVirtual);
-
-    /// <summary>Whether the type can be a type argument, which every handle needs.</summary>
-    private static bool CanBeArgument(INamedTypeSymbol type) => type.TypeKind != TypeKind.Interface ||
-        !type.AllInterfaces.Add(type).Any(i => i.GetMembers().Any(m => m.IsStatic && m.IsAbstract));
-
-    private static bool IsObsolete(ISymbol s) => s.GetAttributes().Any(a => a.AttributeClass?.Name == "ObsoleteAttribute" || a.AttributeClass?.Name == "ExperimentalAttribute");
 
     private static IEnumerable<INamedTypeSymbol> AllTypes(INamespaceOrTypeSymbol root, bool publicOnly = true)
     {
         foreach (var m in root.GetMembers())
         {
             if (m is INamespaceSymbol ns) { foreach (var t in AllTypes(ns, publicOnly)) yield return t; }
-            else if (m is INamedTypeSymbol t && (!publicOnly || t.DeclaredAccessibility == Accessibility.Public))
+            // The compiler makes types without a proper name for things such as extension blocks.
+            else if (m is INamedTypeSymbol { CanBeReferencedByName: true } t && (!publicOnly || t.DeclaredAccessibility == Accessibility.Public))
             {
                 yield return t;
                 foreach (var n in AllTypes(t, publicOnly)) yield return n;
-            }
-        }
-    }
-
-    private static IEnumerable<ISymbol> Members(INamedTypeSymbol type, Dictionary<ITypeSymbol, string> handles)
-    {
-        for (var t = type; t != null && t.SpecialType != SpecialType.System_Object && t.SpecialType != SpecialType.System_ValueType; t = t.BaseType)
-        {
-            if (t.IsStatic && t.TypeKind != TypeKind.Class) yield break;
-            // A projected base type already exports its own members; the derived handle is accepted there.
-            if (!SymbolEqualityComparer.Default.Equals(t, type) && handles.ContainsKey(t)) yield break;
-            if (TypeMapper.IsFramework(t.ContainingAssembly)) yield break;
-            foreach (var m in t.GetMembers())
-            {
-                if (m.DeclaredAccessibility != Accessibility.Public || IsObsolete(m) || IsStaticVirtual(m)) continue;
-                if (m is IPropertySymbol p) { if (!p.IsIndexer && !p.IsOverride) yield return p; continue; }
-                if (!(m is IMethodSymbol x) || x.IsOverride) continue;
-                if (x.MethodKind == MethodKind.Constructor) { if (!type.IsAbstract && SymbolEqualityComparer.Default.Equals(t, type) && !(type.IsValueType && x.Parameters.Length == 0) && !(x.Parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(x.Parameters[0].Type, type))) yield return x; continue; }
-                if (x.MethodKind != MethodKind.Ordinary || x.Name == "Equals" || x.Name == "Deconstruct" || x.Name == "Dispose" || x.Name == "DisposeAsync" || x.Name.StartsWith("<", StringComparison.Ordinal) || x.Name == "GetHashCode" || x.Name == "ToString" || x.Name == "PrintMembers") continue;
-                yield return x;
             }
         }
     }

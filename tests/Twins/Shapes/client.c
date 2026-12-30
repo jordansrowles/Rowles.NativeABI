@@ -12,6 +12,8 @@ int main(void) {
     shp_access allowed = SHP_ACCESS_NONE;
     shp_area_ground ground = SHP_AREA_GROUND_GRASS;
     int64_t total = 0;
+    int32_t around = 0, corners = 0;
+    bool there = false;
     /* A newer program, whose struct has a field that this library does not know. */
     struct { shp_summary known; int64_t extra; } newer;
 
@@ -67,6 +69,12 @@ int main(void) {
     summary.struct_size = 8;
     OK(shp_summary_total(&summary, &total, NULL));
     CHECK(total == 24);
+
+    /* Members of an extension block are functions like any other. */
+    OK(shp_area_extras_around(area, 3, 4, &around, NULL));
+    OK(shp_area_extras_get_is_there(area, &there, NULL));
+    OK(shp_area_extras_get_corners(&corners, NULL));
+    CHECK(around == 14 && there && corners == 4);
 
     OK(shp_free(area, NULL));
     FINISH(shp);

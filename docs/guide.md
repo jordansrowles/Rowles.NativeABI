@@ -105,7 +105,8 @@ uses the library.
 Use `NativeExport` to write a small adapter when a method does not fit C, or to choose its exact name. For example, an
 adapter can turn a dictionary into a list, or close something with a timeout. If the method returns a `Task`, see
 [asynchronous methods](#asynchronous-methods). Methods that cannot cross are left out, and the build
-fails if you named one. `report` lists what was left out and why.
+fails if you named one. `report` lists every public type and member that was left out, and why. [Limits](#limits) says
+what to do about each kind.
 
 Your XML comments become comments in the header if `GenerateDocumentationFile` is on in the library's project.
 
@@ -446,8 +447,24 @@ You can also pin a frozen release with `NativeABIExpectedVersion`, `NativeABIExp
 ## Limits
 
 - 64-bit only. Linux x64, Linux ARM64 and Windows x64 are tested. macOS is not.
-- Open generic methods and types are left out. Export a closed type such as `Box<int>`.
-- Init-only properties have no setter. Use a constructor or a factory.
-- Methods that return a `Task` need [an adapter](#asynchronous-methods). `ValueTask` and asynchronous streams have no C
-  form yet, and `async void` methods are always left out.
 - .NET can change how the process handles signals when it loads.
+
+These have no C form of their own. An adapter is a static method with `NativeExport`:
+
+| In C# | What to do |
+| --- | --- |
+| Generic types and methods | Export a closed type such as `Box<int>`, or write an adapter for the types you need |
+| Init-only setters, `required` members | Use a constructor or a factory. A constructor with `SetsRequiredMembers` is exported |
+| `Task` | Write [an adapter](#asynchronous-methods) with `Async = true` |
+| `ValueTask` | The same, and return `AsTask()` |
+| `IAsyncEnumerable<T>` | Write an adapter that gets one item at a time |
+| `async void` | Return a `Task` instead. Nobody can tell when `async void` is done, or whether it failed |
+| Events, and callbacks that are kept | Write an adapter that C calls to ask for news. A callback only lasts as long as the call, and takes and returns numbers, `bool` and enums |
+| `decimal`, `DateTime`, `Uri`, `Stream` and other .NET types | Pass a number or text, or a class of your own that holds one |
+| Dictionaries and other collections | Return an array or a list |
+| Members inherited from .NET, such as `Exception.Message` or those of `List<T>` | Write an adapter for each one you need |
+| Indexers, operators, fields, constants, copy constructors, `Deconstruct` | Write an adapter |
+| `ToString`, `Equals`, `GetHashCode`, and overloads of `Dispose` | Write an adapter |
+| Setters of static properties, and of structs | Write an adapter |
+| Structs that can change | Mark them with `NativeStruct`, or write an adapter |
+| Members marked `Obsolete` or `Experimental` | Write an adapter if C needs them |

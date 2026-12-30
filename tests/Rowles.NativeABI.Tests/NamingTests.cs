@@ -1,4 +1,6 @@
 ﻿using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Rowles.NativeABI.Tests.Infrastructure;
 using static Rowles.NativeABI.Tests.Infrastructure.GeneratedCode;
 
@@ -145,6 +147,154 @@ public sealed class NamingTests
         Assert.Contains($"projected {exported} of {exported + omitted} members", Text(library, "Report"));
         Assert.Equal(1, omitted);
         Assert.All(skipped.Split('\n', StringSplitOptions.RemoveEmptyEntries), line => Assert.Contains("\tname clash with test_park_feed", line));
+    }
+
+    private const string Everything = """
+        using System;
+        using System.Collections.Generic;
+        namespace Parks;
+        public interface IPlot { int Size { get; } }
+        public interface IPlots : IReadOnlyCollection<IPlot> { int Width { get; } }
+        public interface IMade<T> where T : IMade<T> { static abstract T Make(); }
+        public interface IKind { static abstract int Kind { get; } }
+        public class Box<T> { public T Item => default!; }
+        public struct Spot { public int X; }
+        public ref struct Path { }
+        public sealed class OldAttribute : Attribute { }
+        [Obsolete] public class Bandstand { }
+        public enum Colour { Red }
+        public delegate void Visit(int post);
+        public class ParkException : Exception { public int Code => 1; }
+        public record Leaf(int Length) { public int Width => 1; }
+        public readonly struct Pair { public Pair() { } public Pair(int a) { } public int A => 1; }
+        public abstract class Plant { public Plant() { } public virtual int Height => 1; }
+        public class Tree : Plant { public override int Height => 2; }
+        public class Garden : IDisposable {
+            public const int Most = 5;
+            public int Count;
+            public Garden() { }
+            public Garden(Garden other) { }
+            public event Action? Opened { add { } remove { } }
+            public int this[int bed] => bed;
+            public int Beds { get; init; }
+            public static int Total { get; set; }
+            public int Roses { get; set; }
+            public static Garden operator +(Garden left, Garden right) => left;
+            public static explicit operator int(Garden garden) => 1;
+            [Obsolete] public void Burn() { }
+            [System.Diagnostics.CodeAnalysis.Experimental("PARK1")] public void Freeze() { }
+            public override string ToString() => "";
+            public string ToString(string format) => format;
+            public void Deconstruct(out int beds) => beds = 1;
+            public void Dispose() { }
+            public void Dispose(int minutes) { }
+            public decimal Price() => 1;
+            internal int Hidden => 1;
+        }
+        """;
+
+    /// <summary>Somebody who misses a member can find it in the report.</summary>
+    [Fact]
+    public void TheReportNamesEverythingThatIsLeftOut()
+    {
+        var output = Styles.TwoStyles.Inside(Everything, "using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"test\")] [assembly: NativeProjectAssembly(typeof(Parks.Garden))]");
+        Assert.Empty(output.Errors);
+        string[] expected =
+        [
+            "Bandstand obsolete type", "Box<T> generic type", "IMade<T> generic type", "IKind interface with static abstract members", "OldAttribute attribute", "Path ref struct", "Spot writable struct",
+            "Garden|E:Parks.Garden.Opened event", "Garden|F:Parks.Garden.Count field", "Garden|F:Parks.Garden.Most constant",
+            "Garden|M:Parks.Garden.#ctor(Parks.Garden) copy constructor", "Garden|M:Parks.Garden.Burn obsolete", "Garden|M:Parks.Garden.Deconstruct(System.Int32@) deconstruction",
+            "Garden|M:Parks.Garden.Dispose(System.Int32) has the name of a member that the free function calls", "Garden|M:Parks.Garden.Freeze experimental",
+            "Garden|M:Parks.Garden.Price type outside the ABI: decimal",
+            "Garden|M:Parks.Garden.ToString overrides a member of .NET", "Garden|M:Parks.Garden.ToString(System.String) has the name of a member that every .NET object has",
+            "Garden|M:Parks.Garden.op_Addition(Parks.Garden,Parks.Garden) operator", "Garden|M:Parks.Garden.op_Explicit(Parks.Garden)~System.Int32 operator",
+            "Garden|M:Parks.Garden.set_Beds(System.Int32) init-only setter", "Garden|M:Parks.Garden.set_Total(System.Int32) setter of a static property",
+            "Garden|P:Parks.Garden.Item(System.Int32) indexer",
+            "IPlots members of System.Collections.Generic.IEnumerable<Parks.IPlot>", "IPlots members of System.Collections.Generic.IReadOnlyCollection<Parks.IPlot>", "IPlots members of System.Collections.IEnumerable",
+            "Leaf|M:Parks.Leaf.set_Length(System.Int32) init-only setter", "Pair|M:Parks.Pair.#ctor constructor of a struct without parameters",
+            "ParkException members of System.Exception", "Plant|M:Parks.Plant.#ctor constructor of an abstract class",
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal), output.Skipped.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(row => row.Replace("global::Parks.", "").Replace('\t', ' ')).Order(StringComparer.Ordinal));
+        // Every member is either exported or in the list.
+        int exported = output.Lock.Split('\n').Count(line => line.Contains("\tglobal::", StringComparison.Ordinal));
+        Assert.Contains($"projected {exported} of {exported + output.Skipped.Split('\n').Count(row => row.Contains('|'))} members", output.Report);
+        output.AssertSame(Styles.TwoStyles.Outside(Everything, "using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"test\")] [assembly: NativeProjectAssembly(typeof(Parks.Garden))]", reference: false));
+        output.AssertSame(Styles.TwoStyles.Outside(Everything, "using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"test\")] [assembly: NativeProjectAssembly(typeof(Parks.Garden))]", reference: true));
+    }
+
+    [Theory]
+    [InlineData("Opened", "event")]
+    [InlineData("Item", "indexer")]
+    [InlineData("Burn", "obsolete")]
+    [InlineData("op_Addition", "operator")]
+    [InlineData("Nothing", "no public member selected")]
+    public void AskingForAMemberThatCannotCrossSaysWhy(string member, string reason)
+    {
+        var output = Styles.TwoStyles.Inside(Everything, $"using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"test\")] [assembly: NativeProject(typeof(Parks.Garden), \"test_garden\", Only = [\"Roses\", \"{member}\"])]");
+        Assert.Contains(output.Errors, error => error.Contains(member, StringComparison.Ordinal) && error.Contains(reason, StringComparison.Ordinal));
+    }
+
+    /// <summary>C has one set of names for types and functions, and here the method is what brings the enum along.</summary>
+    [Fact]
+    public void AnEnumAndAMethodCanWantTheSameName()
+    {
+        const string api = """
+            [assembly: NativeProjectAssembly(typeof(Parks.Path))]
+            namespace Parks {
+                public enum PathOp { Join, Split }
+                public class Path { public int Op(PathOp op) => (int)op; public int Undo(PathOp op) => (int)op; }
+            }
+            """;
+        var library = Generate(api);
+        Assert.Contains("int32_t test_path_op(test_path* self, test_parks_path_op op,", library.Header);
+        ClientCompiler.Check(library.Header);
+        Assert.Equal(library.Header, Generate(api, library.Lock).Header);
+    }
+
+    /// <summary>The compiler puts the members of an extension block in the class, and makes a hidden type beside them.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExtensionBlocksAreNotTypes(bool inside)
+    {
+        const string library = """
+            namespace Parks;
+            public class Pond { public int Depth => 1; }
+            public static class PondExtras { extension(Pond pond) { public int Twice(int extra) => pond.Depth * 2 + extra; } }
+            """;
+        const string contract = "using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"test\")] [assembly: NativeProjectAssembly(typeof(Parks.Pond))]";
+        var output = inside ? Styles.TwoStyles.Inside(library, contract) : Styles.TwoStyles.Outside(library, contract, reference: false);
+        Assert.Empty(output.Errors);
+        Assert.Equal("", output.Skipped);
+        Assert.Contains("test_pond_extras_twice(test_pond* pond, int32_t extra,", output.Header);
+    }
+
+    /// <summary>C# cannot say which of the two it means, so neither can the generated code.</summary>
+    [Fact]
+    public void TypesThatTwoLibrariesHaveAreLeftOut()
+    {
+        const string twice = "namespace Parks { public static class Extras { public static int Twice(int count) => count * 2; } public class Pond { public int Depth => 1; } }";
+        var other = CSharpCompilation.Create("Other", [CSharpSyntaxTree.ParseText("namespace Parks { public static class Extras { } }", cancellationToken: TestContext.Current.CancellationToken)], Styles.TwoStyles.Framework, new(OutputKind.DynamicallyLinkedLibrary)).ToMetadataReference();
+        var output = Styles.TwoStyles.Outside(twice, "using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"test\")] [assembly: NativeProjectAssembly(typeof(Parks.Pond))]", reference: false, extra: other);
+        Assert.Empty(output.Errors);
+        Assert.Contains("test_pond_get_depth(", output.Header);
+        Assert.Equal("global::Parks.Extras\ttype that another library has too\n", output.Skipped);
+    }
+
+    /// <summary>An adapter takes the place of a member, so nothing is missing.</summary>
+    [Fact]
+    public void MembersWithAnAdapterAreNotLeftOut()
+    {
+        const string contract = """
+            using Rowles.NativeABI.Attributes;
+            [assembly: NativeLibrary("test")] [assembly: NativeProjectAssembly(typeof(Parks.Garden))]
+            [assembly: NativeProject(typeof(Parks.Box<int>), "test_box_int")]
+            internal static class Adapters { [NativeExport("test_garden_price", Replaces = "Parks.Garden.Price")] internal static double Price(Parks.Garden garden) => 1; }
+            """;
+        var output = Styles.TwoStyles.Inside(Everything, contract);
+        Assert.Empty(output.Errors);
+        Assert.DoesNotContain("Price", output.Skipped);
+        Assert.DoesNotContain("Box", output.Skipped);
     }
 
     /// <summary>Any legal C# name must work as a parameter, a result and a field in C and C++.</summary>

@@ -33,3 +33,19 @@ public sealed class Area
     public static Large EchoLarge(Large value) => value;
     public static LargePlain EchoLargePlain(LargePlain value) => value;
 }
+
+/// <summary>The compiler makes hidden types for the blocks, which must not be taken for types of the library.</summary>
+public static class AreaExtras
+{
+    extension(Area area)
+    {
+        /// <summary>Adds up two lengths.</summary>
+        public int Around(int width, int depth) => area is null ? 0 : 2 * (width + depth);
+        public bool IsThere => area is not null;
+    }
+
+    extension(Area)
+    {
+        public static int Corners => 4;
+    }
+}

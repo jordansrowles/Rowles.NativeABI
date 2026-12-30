@@ -28,6 +28,8 @@
 
 ## Fixed
 
+- Whole-assembly mode works with libraries that have extension blocks, an enum and a method that want the same C name, or a type that another library has too. Comments on the members of an extension block reach the header.
+- `report` lists every public type and member that has no C function. Indexers, events, operators, fields, some setters, obsolete members, generic types and others were missing without a word. Naming one of them in `Only` now says what is wrong with it.
 - Release async-only resources, roll back failed result conversions and reject incomplete struct fields and unsupported explicit selections. Init-only properties expose getters only. ([4e18bb619](https://github.com/jordansrowles/LeanCorpus/commit/4e18bb619))
 - `verify` accepts the Brotli functions that .NET exports from Windows libraries that use compression.
 - A result with a list of disposable items needs `Owns = false`, because the list never disposes them. Before, objects made for the list were never released. ([a641b7456](https://github.com/jordansrowles/LeanCorpus/commit/a641b74565df3b87ee981338608d373b2a75a7f8))

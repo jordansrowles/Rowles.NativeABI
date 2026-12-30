@@ -28,8 +28,8 @@ internal sealed class TypeMapper
     public readonly HashSet<string> Dependencies = new HashSet<string>(StringComparer.Ordinal);
     public readonly Dictionary<string, string> PinnedEnums = new Dictionary<string, string>(StringComparer.Ordinal);
     public readonly SortedSet<string> UsedHandles = new SortedSet<string>(StringComparer.Ordinal);
-    /// <summary>C names that no enum may take.</summary>
-    public readonly HashSet<string> Reserved = new HashSet<string>(StringComparer.Ordinal);
+    /// <summary>C names that no enum may take, and those of the functions so far.</summary>
+    public readonly HashSet<string> Reserved = new HashSet<string>(StringComparer.Ordinal), Functions = new HashSet<string>(StringComparer.Ordinal);
     private readonly List<string> _newEnums = new List<string>(), _newHandles = new List<string>();
 
     public TypeMapper(string prefix, Dictionary<ITypeSymbol, string> handles, Dictionary<ITypeSymbol, (string, bool)> structs)
@@ -127,7 +127,7 @@ internal sealed class TypeMapper
     private string EnumName(INamedTypeSymbol e)
     {
         bool Own(string name) => UsedEnums.TryGetValue(name, out var other) && SymbolEqualityComparer.Default.Equals(other, e);
-        bool Free(string name) => !UsedEnums.ContainsKey(name) && !Reserved.Contains(name);
+        bool Free(string name) => !UsedEnums.ContainsKey(name) && !Reserved.Contains(name) && !Functions.Contains(name);
         if (PinnedEnums.TryGetValue(e.GetDocumentationCommentId(), out var pinned))
             return Own(pinned) || !UsedEnums.ContainsKey(pinned) ? pinned : null;
         var plain = Plain(e, Strip);

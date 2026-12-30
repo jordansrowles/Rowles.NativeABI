@@ -15,13 +15,18 @@ internal static class HeaderWriter
     internal static string Summary(ISymbol symbol, LibraryDocumentation documentation)
     {
         var xml = symbol.GetDocumentationCommentXml();
-        if (string.IsNullOrEmpty(xml)) xml = documentation.Find(symbol);
+        return Summary(symbol, string.IsNullOrEmpty(xml) ? documentation.Find(symbol) : xml, documentation, follow: true);
+    }
+
+    private static string Summary(ISymbol symbol, string xml, LibraryDocumentation documentation, bool follow)
+    {
         if (string.IsNullOrEmpty(xml)) return "";
         try
         {
             var root = XElement.Parse(xml.StartsWith("<member", StringComparison.Ordinal) || xml.StartsWith("<doc", StringComparison.Ordinal) ? xml : "<doc>" + xml + "</doc>");
             var summary = root.Element("summary");
-            if (summary == null) return "";
+            if (summary == null)
+                return follow && root.Element("inheritdoc")?.Attribute("cref")?.Value is string id ? Summary(symbol, documentation.Follow(symbol, id), documentation, follow: false) : "";
             foreach (var see in summary.Descendants().Where(e => e.Name == "see" || e.Name == "paramref").ToList())
                 see.ReplaceWith((see.Attribute("cref")?.Value.Split('(')[0].Split('.', ':').Last()) ?? see.Attribute("name")?.Value ?? see.Attribute("langword")?.Value ?? "");
             var text = Regex.Replace(summary.Value, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)).Trim().Replace("*/", "* /");

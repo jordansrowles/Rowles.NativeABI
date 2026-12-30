@@ -23,8 +23,23 @@ internal sealed class LibraryDocumentation
 
     public string Find(ISymbol symbol)
     {
+        return Find(symbol, symbol.OriginalDefinition.GetDocumentationCommentId());
+    }
+
+    /// <summary>
+    /// Finds what an inheritdoc with a cref points at. The compiler writes those for the members of an extension block,
+    /// whose own comment is on a hidden type inside the class.
+    /// </summary>
+    public string Follow(ISymbol symbol, string id)
+    {
+        var hidden = symbol.ContainingType?.GetTypeMembers().SelectMany(t => t.GetMembers()).FirstOrDefault(m => m.GetDocumentationCommentId() == id);
+        var xml = hidden?.GetDocumentationCommentXml();
+        return string.IsNullOrEmpty(xml) ? Find(symbol, id) : xml;
+    }
+
+    private string Find(ISymbol symbol, string id)
+    {
         var assembly = symbol.ContainingAssembly?.Name;
-        var id = symbol.OriginalDefinition.GetDocumentationCommentId();
         if (assembly == null || id == null) return "";
         if (!_members.TryGetValue(assembly, out var members)) _members[assembly] = members = Read(assembly);
         return members.TryGetValue(id, out var xml) ? xml : "";

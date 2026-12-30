@@ -45,10 +45,10 @@ internal static class TwoStyles
         Generate(Compile(name, [.. s_support, .. Parse(library), .. Parse(contract)]), [], baseline, frozen);
 
     /// <param name="reference">Whether to compile against a reference assembly, as a project reference does, or the library itself, as a package does.</param>
-    public static StyleOutput Outside(string library, string contract, bool reference, string name = Library, string? baseline = null, bool frozen = false)
+    public static StyleOutput Outside(string library, string contract, bool reference, string name = Library, string? baseline = null, bool frozen = false, params MetadataReference[] extra)
     {
         var (assembly, documentation) = Emit(Compile(name, Parse(library)), reference);
-        return Generate(Compile(Wrapper, [.. s_support, .. Parse(contract)], assembly), [new Documentation(name, documentation)], baseline, frozen);
+        return Generate(Compile(Wrapper, [.. s_support, .. Parse(contract)], [assembly, .. extra]), [new Documentation(name, documentation)], baseline, frozen);
     }
 
     /// <summary>Compiles a library that already has a C API of its own.</summary>

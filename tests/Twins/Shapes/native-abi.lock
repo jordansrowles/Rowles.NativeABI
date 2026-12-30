@@ -22,6 +22,9 @@ shp_area_echo_medium_plain	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoMed
 shp_area_echo_plain	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoPlain(Parks.Shapes.Plain)	int32_t shp_area_echo_plain(shp_plain value, shp_plain* result, shp_error** error)
 shp_area_echo_small	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoSmall(Parks.Shapes.Small)	int32_t shp_area_echo_small(shp_small value, shp_small* result, shp_error** error)
 shp_area_echo_tiny	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoTiny(Parks.Shapes.Tiny)	int32_t shp_area_echo_tiny(shp_tiny value, shp_tiny* result, shp_error** error)
+shp_area_extras_around	global::Parks.Shapes.AreaExtras|M:Parks.Shapes.AreaExtras.Around(Parks.Shapes.Area,System.Int32,System.Int32)	int32_t shp_area_extras_around(shp_area* area, int32_t width, int32_t depth, int32_t* result, shp_error** error) | area=required
+shp_area_extras_get_corners	global::Parks.Shapes.AreaExtras|M:Parks.Shapes.AreaExtras.get_Corners	int32_t shp_area_extras_get_corners(int32_t* result, shp_error** error)
+shp_area_extras_get_is_there	global::Parks.Shapes.AreaExtras|M:Parks.Shapes.AreaExtras.get_IsThere(Parks.Shapes.Area)	int32_t shp_area_extras_get_is_there(shp_area* area, bool* result, shp_error** error) | area=required
 shp_area_get_allowed	global::Parks.Shapes.Area|M:Parks.Shapes.Area.get_Allowed	int32_t shp_area_get_allowed(shp_area* self, shp_access* result, shp_error** error)
 shp_area_get_height	global::Parks.Shapes.Area|M:Parks.Shapes.Area.get_Height	int32_t shp_area_get_height(shp_area* self, int32_t* result, shp_error** error)
 shp_area_get_surface	global::Parks.Shapes.Area|M:Parks.Shapes.Area.get_Surface	int32_t shp_area_get_surface(shp_area* self, shp_area_ground* result, shp_error** error)

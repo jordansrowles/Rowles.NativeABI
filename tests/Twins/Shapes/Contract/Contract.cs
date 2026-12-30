@@ -3,6 +3,7 @@ using Rowles.NativeABI.Attributes;
 
 [assembly: NativeLibrary("shp")]
 [assembly: NativeProject(typeof(Area), "shp_area")]
+[assembly: NativeProject(typeof(AreaExtras), "shp_area_extras")]
 
 /// <summary>A position in metres.</summary>
 [NativeStruct("shp_point")]

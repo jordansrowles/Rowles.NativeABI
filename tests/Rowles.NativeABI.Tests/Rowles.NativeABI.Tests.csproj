@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <SonarQubeTestProject>true</SonarQubeTestProject>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(NativeABIBenchmarks)' == 'true'">
+    <IsTestProject>false</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <OutputPath>$(ArtifactsPath)/native/benchmarks/$(TargetFramework)/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(NativeABIBenchmarks)' == 'true'">
+    <Compile Include="Benchmarks/*.cs;NativeHooks.cs" />
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="BenchmarkDotNet.Annotations" ExcludeAssets="buildTransitive" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(NativeABIBenchmarks)' != 'true'">
+    <Compile Remove="Benchmarks/*.cs" />
+    <PackageReference Include="coverlet.MTP" />
+    <PackageReference Include="Microsoft.Testing.Extensions.GitHubActionsReport" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CrashDump" />
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <EmbeddedResource Include="../../src/Rowles.NativeABI/Attributes/*.cs;../../src/Rowles.NativeABI/Runtime/*.cs" />
+    <ProjectReference Include="../../src/Rowles.NativeABI.Generator/Rowles.NativeABI.Generator.csproj" />
+    <ProjectReference Include="../../src/Rowles.NativeABI.Tool/Rowles.NativeABI.Tool.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Rowles.NativeABI/Attributes/*.cs;../../src/Rowles.NativeABI/Runtime/*.cs" />
+  </ItemGroup>
+</Project>

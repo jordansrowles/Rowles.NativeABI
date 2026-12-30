@@ -1,0 +1,255 @@
+# Guide
+
+The [package README](../src/Rowles.NativeABI/README.md) builds a small library from start to finish. This guide covers
+the rest. The examples use a library with the prefix `park`.
+
+- [Choose what to export](#choose-what-to-export)
+- [Inside or outside the library](#inside-or-outside-the-library)
+- [Call it from C](#call-it-from-c)
+- [Handles and ownership](#handles-and-ownership)
+- [How values cross](#how-values-cross)
+- [Errors](#errors)
+- [Callbacks and cancellation](#callbacks-and-cancellation)
+- [Change the API safely](#change-the-api-safely)
+- [Freeze the API](#freeze-the-api)
+- [Check a release](#check-a-release)
+- [Limits](#limits)
+
+## Choose what to export
+
+| Attribute | On | What it does |
+| --- | --- | --- |
+| `NativeLibrary("park")` | assembly | Sets the prefix of every C name. Required |
+| `NativeProject(typeof(Gate), "park_gate")` | assembly | Exports the public members of one type. `Only` picks some of them, and `"new"` means constructors |
+| `NativeProjectAssembly(typeof(Gate))` | assembly | Exports every public type of the library that has `Gate`. `Except` leaves out namespaces |
+| `NativeExport("park_water")` | static method | Exports a method with exactly this name |
+| `NativeHandle("park_can")` | class | Names a class that only exists for C |
+| `NativeStruct("park_spot")` | struct | Passes a struct by its fields. See [structs](#structs) |
+| `NativeContract("park_open")` | assembly | Says who owns a result with `Owns`, and notes units with `Meaning` |
+| `NativeStatusMap(typeof(ParkException), 100)` | assembly | Gives an exception a status of its own |
+| `NativeSynchronous` | parameter | Allows a callback |
+| `NativeProgress` | `out` parameter | Stores the value even if the call fails |
+
+Use `NativeExport` to write a small adapter when a method does not fit C, or to choose its exact name. For example, an
+adapter can poll a `Task`, or close something with a timeout. Methods that cannot cross are left out, and the build
+fails if you named one. `report` lists what was left out and why.
+
+Your XML comments become comments in the header if `GenerateDocumentationFile` is on in the library's project.
+
+If you build for more than one version of .NET, do not export one of .NET's own enums. A newer version can add a
+value, and then one lock file cannot match both builds. Write an adapter with an enum of your own.
+
+## Inside or outside the library
+
+The attributes can go in either of two places:
+
+- **Inside**: in the library itself, as in the [line index example](../examples/LineIndex). Choose this if the library
+  exists to be called from C.
+- **Outside**: in a separate project that references the library. Choose this if .NET programs use the library too, or
+  if you cannot change it. .NET users then do not download exports that they cannot call.
+  [LeanCorpus](https://github.com/jordansrowles/LeanCorpus/tree/vnext/src/native/Rowles.LeanCorpus.Native) does this for
+  a whole search engine.
+
+Both give the same header, the same lock file and the same behaviour. [The tests](testing.md) build seven libraries
+both ways and run one C program against each pair. Only a few things differ:
+
+| | Inside | Outside |
+| --- | --- | --- |
+| Internal types and members | Can be exported | The compiler refuses them |
+| Callbacks on the library's own methods | Mark the parameter with `NativeSynchronous` | Write an adapter |
+| Your changes are checked against the lock | In every build of the library | When the separate project is built |
+
+You can move from one to the other later. C programs keep working without a rebuild. A frozen manifest has to be
+selected again, because the functions now live in another assembly.
+
+Always publish the project that has the attributes. Native AOT does not export the functions of a project or package
+that is only referenced.
+
+## Call it from C
+
+Every function returns a status, and zero means success. Results go through pointers. The last parameter receives an
+error, and may be `NULL`.
+
+```c
+park_gate *gate = NULL;
+park_error *error = NULL;
+if (park_gate_open("north", 5, &gate, &error) != PARK_STATUS_OK) {
+    park_buffer text;
+    if (park_error_message(error, &text, NULL) == PARK_STATUS_OK) {
+        fprintf(stderr, "%.*s\n", (int)text.len, text.data);
+        park_buffer_free(&text, NULL);
+    }
+    park_free(error, NULL);
+}
+```
+
+Pointers and lengths must be valid. The library cannot check them, and a bad one can crash the program.
+
+Keep the library loaded until the program ends. If the program forks, load the library in the child, or start a new
+process. After a fork on Linux, a library that was already used returns `PARK_STATUS_FORKED`.
+
+On Windows, publishing puts the import library (`Park.lib`) beside the DLL.
+
+## Handles and ownership
+
+An object crosses as a handle. Free each one once with `park_free`. Freeing `NULL` does nothing. A handle that was
+freed, or that has the wrong type, gives `PARK_STATUS_INVALID_HANDLE`.
+
+If a result can be disposed, the build asks who owns it:
+
+```csharp
+[assembly: NativeContract("park_open_gate", Owns = true)]      // Freeing the handle disposes the gate.
+[assembly: NativeContract("park_get_main_gate", Owns = false)] // The park keeps the gate.
+```
+
+- Free borrowed handles too. That only lets go of the handle. Do not use one after its owner has gone.
+- Freeing a handle during a call on another thread closes it to new calls. The object is disposed when the last call
+  ends, so a failure to dispose it then cannot be reported.
+- `ClosedBy = "park_close"` on `NativeProject` makes one function the only way to release a type.
+- A list holds a copy of the items and never disposes them. A list of disposable items needs `Owns = false` and
+  something else that owns them.
+- A type that only has `DisposeAsync` is released by waiting for it.
+- Each library has handles of its own. Two libraries can use the same numbers, so never pass a handle from one to the
+  other.
+
+`park_live_handles` counts what is still open, which is useful in tests.
+
+## How values cross
+
+| .NET | C |
+| --- | --- |
+| Numbers, `bool`, `char` | The type of the same size. `char` is `uint16_t`, `nuint` is `size_t` |
+| `string` | UTF-8 and a length, or `PARK_NTS` for text that ends with a zero byte. Invalid UTF-8 is an error. A result is a buffer to free with `park_buffer_free` |
+| `Guid` | 16 bytes in network order |
+| `TimeSpan` | `int64_t` microseconds. Smaller parts are dropped, and too large a value is an error |
+| Enum | Its integer type, with a constant for each value |
+| Nullable number or enum | A pointer that may be `NULL`. A result has a `has_result` flag |
+| Array or list as input | A pointer and a count of items |
+| Array or list as a result | A list handle |
+| Span or memory of numbers as a result | A buffer in native byte order. Its length is in bytes |
+| Tuple | One result for each item |
+| Class or interface | A handle. A handle for a type also works where its base type or interface is expected |
+
+Results are stored together, and only if the call succeeds. `NativeProgress` is the exception.
+
+To copy a list of numbers at once, call `park_list_count`, make room, then call the copy function for its type, such as
+`park_list_copy_int`. If there is not enough room, it stores nothing.
+
+### Structs
+
+The layout of a struct is part of the API, so a published struct cannot change. If you may need more fields, set
+`Sized = true` and start with `uint StructSize`. The caller sets it to `sizeof` the struct that it was built with, and
+later versions can add fields at the end.
+
+## Errors
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | An argument is invalid |
+| 2 | The handle is not open or has the wrong type |
+| 3 | Not found |
+| 4 | Input or output failed |
+| 5 | The data is corrupt |
+| 8 | Cancelled |
+| 9 | Already closed |
+| 10 | Timed out |
+| 11 | Not supported |
+| 12 | Not possible in the current state |
+| 13 | Out of memory |
+| 14 | The process was forked after the library was used |
+| 99 | Any other exception |
+| 100 and up | Yours, with `NativeStatusMap` |
+
+`park_error_message` gives the message and `park_error_detail` gives the full exception.
+
+## Callbacks and cancellation
+
+A callback is a function pointer with a context pointer. The library may only call it before the function returns, on
+the same thread, and must not keep it. The callback must return normally: do not use `longjmp` or throw a C++
+exception through it.
+
+A method with a `CancellationToken` takes a `park_cancel`. Make one with `park_cancel_new`, and call
+`park_cancel_trigger` from any thread. Pass `NULL` if you do not need it.
+
+## Change the API safely
+
+`native-abi.lock` is the API you have published. Commit it. A build fails if a function would disappear, or change its
+parameters, name or ownership. It warns about functions that are new. Rebuild and accept those:
+
+```sh
+dotnet "$tool" accept "$dll" native-abi.lock
+```
+
+`$tool` is `tools/net10.0/Rowles.NativeABI.Tool.dll` in the package, and `$dll` is the managed DLL from the build. The
+tool loads the DLL, so only use it on libraries that you trust.
+
+- A new overload does not change the names that are already in the lock.
+- Enum constants keep their C values if you renumber them in C#.
+- To replace a method with an adapter, give `NativeExport` the old C name and `Replaces = "Park.Feeding.Duration"`.
+  Keep the parameters and ownership. An adapter for an instance method takes the object first, as `self`.
+
+The lock cannot see a change of behaviour, such as seconds becoming milliseconds. `review` compares the code behind
+each function with the last version you approved:
+
+```sh
+dotnet "$tool" review "$dll" candidate.tsv -             # the first time
+dotnet "$tool" accept-review candidate.tsv reviewed.tsv
+dotnet "$tool" review "$dll" candidate.tsv reviewed.tsv  # after a change
+```
+
+Add paths of other DLLs to include them. It compares compiled code, so keep the SDK and settings the same. It can miss
+changes in data, virtual calls and native code. Test the behaviour from C too.
+
+## Freeze the API
+
+Normally, new public members join the C API. Once other people depend on it, you may prefer to choose each one. Select
+what to publish:
+
+```sh
+dotnet "$tool" select "$dll" candidate.lock 1.0.0 park_feed_duration 'park_gate_*'
+```
+
+Name functions, use a prefix with `*`, or use `--all`. The functions and types that they need come with them. Check the
+file, save it as `native-abi.lock`, and set this in the project:
+
+```xml
+<NativeABIMode>Frozen</NativeABIMode>
+```
+
+New members now stay out of the C API, and the build fails if anything in the file no longer matches. To change the
+API, build with `-p:NativeABIMode=Discovery`, select everything again into a new file, and compare the two:
+
+```sh
+dotnet "$tool" diff native-abi.lock candidate.lock --strict
+```
+
+It fails if a program could break. With `--strict` it also fails for changes that need a look: another method behind
+the same C function, new enum values, and structs with new fields.
+
+A frozen library also has `park_abi_contract_hash` and `park_library_version`. The hash covers the C declarations, so it
+stays the same if only the .NET side changes.
+
+## Check a release
+
+```sh
+dotnet publish -c Release -r linux-x64 -p:NativeABIRequireLock=true
+dotnet "$tool" header "$dll" park.h
+dotnet "$tool" verify "$dll" "$library" park.h native-abi.lock
+dotnet "$tool" review "$dll" candidate.tsv reviewed.tsv --strict
+```
+
+`NativeABIRequireLock` fails the build if the lock file is missing or has changes that are not committed. `verify`
+checks that the library exports exactly what the header says. It uses `nm`, or `dumpbin` on Windows. Use the managed
+DLL from the same publish. `report`, `verify`, `review` and `diff` can write `--json`.
+
+You can also pin a frozen release with `NativeABIExpectedVersion`, `NativeABIExpectedHash` and
+`NativeABIExpectedLibraryVersion`. To keep the lock file somewhere else, set `NativeABIContractPath`.
+
+## Limits
+
+- 64-bit only. Linux x64, Linux ARM64 and Windows x64 are tested. macOS is not.
+- Open generic methods and types are left out. Export a closed type such as `Box<int>`.
+- Init-only properties have no setter. Use a constructor or a factory.
+- `async` methods need an adapter.
+- .NET can change how the process handles signals when it loads.

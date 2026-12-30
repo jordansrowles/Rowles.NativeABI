@@ -1,0 +1,42 @@
+<Project>
+  <!--
+    Each folder here is one library, given a C API in both ways.
+      Library   Source only. It does not know about C.
+      Inside    Source and Contract in one project.
+      Outside   Contract only, with a reference to Library.
+    Inside and Outside share native-abi.lock, so a build fails if the two ways give different C APIs.
+  -->
+  <PropertyGroup>
+    <TwinKind>$([System.IO.Path]::GetExtension('$(MSBuildProjectName)').TrimStart('.'))</TwinKind>
+    <TwinSet>$([System.IO.Path]::GetFileNameWithoutExtension('$(MSBuildProjectName)'))</TwinSet>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TwinKind)' != 'Library'">
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NativeABIContractPath>$(MSBuildProjectDirectory)/../native-abi.lock</NativeABIContractPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TwinKind)' != 'Outside'">
+    <Compile Include="../Source/*.cs" LinkBase="Source" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TwinKind)' == 'Outside'">
+    <ProjectReference Include="../Library/$(TwinSet).Library.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TwinKind)' != 'Library'">
+    <Compile Include="../Contract/*.cs" LinkBase="Contract" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TwinKind)' != 'Library' And '$(UseNativePackage)' == 'true'">
+    <PackageReference Include="Rowles.NativeABI" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TwinKind)' != 'Library' And '$(UseNativePackage)' != 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/Rowles.NativeABI/Attributes/*.cs" LinkBase="NativeABI" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Rowles.NativeABI.Generator/Rowles.NativeABI.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)../../src/Rowles.NativeABI/Rowles.NativeABI.targets" Condition="'$(TwinKind)' != 'Library' And '$(UseNativePackage)' != 'true'" />
+</Project>

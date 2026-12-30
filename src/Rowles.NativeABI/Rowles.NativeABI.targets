@@ -36,6 +36,7 @@
   </Target>
   <!-- .NET leaves the import library, which C and C++ clients link against, in the build folder. -->
   <Target Name="NativeABIPublishImportLibrary" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('win'))">
+    <Warning Condition="'$(PublishAot)' == 'true' And !Exists('$(NativeOutputPath)$(TargetName).lib')" Code="NABI100" Text="C and C++ programs link against $(TargetName).lib, and it is not in $(NativeOutputPath), so it was not published." />
     <Copy SourceFiles="$(NativeOutputPath)$(TargetName).lib" DestinationFolder="$(PublishDir)" Condition="Exists('$(NativeOutputPath)$(TargetName).lib')" />
   </Target>
   <UsingTask TaskName="Rowles.NativeABI.Tasks.WriteNativeHeader" AssemblyFile="$(NativeABITasksPath)" />

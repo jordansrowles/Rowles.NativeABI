@@ -7,8 +7,8 @@ err_abi_version	X:err_abi_version	int32_t err_abi_version(int32_t* major, int32_
 err_buffer_free	X:err_buffer_free	int32_t err_buffer_free(const err_buffer* buffer, err_error** error)
 err_cancel_new	X:err_cancel_new	int32_t err_cancel_new(err_cancel** result, err_error** error) | owned, required result
 err_cancel_trigger	X:err_cancel_trigger	int32_t err_cancel_trigger(err_cancel* cancel, err_error** error) | cancel=required
-err_error_detail	X:err_error_detail	int32_t err_error_detail(err_error* failure, err_buffer* result, err_error** error) | failure=required, required result
-err_error_message	X:err_error_message	int32_t err_error_message(err_error* failure, err_buffer* result, err_error** error) | failure=required, required result
+err_error_detail	X:err_error_detail	int32_t err_error_detail(err_error* failure, err_buffer* result, err_error** error) | failure=required, required result, result text
+err_error_message	X:err_error_message	int32_t err_error_message(err_error* failure, err_buffer* result, err_error** error) | failure=required, required result, result text
 err_error_status	X:err_error_status	int32_t err_error_status(err_error* failure, err_status* result, err_error** error) | failure=required | catch global::Parks.Errors.ParkException=100 | catch global::Parks.Errors.ShutException=101
 err_fail	global::Parks.Errors.Failures|M:Parks.Errors.Failures.Fail(Parks.Errors.Failure,System.String)	int32_t err_fail(err_failure failure, const char* message, size_t message_len, err_error** error) | message=required
 err_free	X:err_free	int32_t err_free(void* handle, err_error** error)
@@ -28,7 +28,7 @@ err_list_copy_ushort	X:err_list_copy_ushort	int32_t err_list_copy_ushort(err_lis
 err_list_count	X:err_list_count	int32_t err_list_count(err_list* list, int32_t* result, err_error** error) | list=required
 err_list_get_bool	X:err_list_get_bool	int32_t err_list_get_bool(err_list* list, int32_t index, bool* result, err_error** error) | list=required
 err_list_get_byte	X:err_list_get_byte	int32_t err_list_get_byte(err_list* list, int32_t index, uint8_t* result, err_error** error) | list=required
-err_list_get_char	X:err_list_get_char	int32_t err_list_get_char(err_list* list, int32_t index, uint16_t* result, err_error** error) | list=required
+err_list_get_char	X:err_list_get_char	int32_t err_list_get_char(err_list* list, int32_t index, uint16_t* result, err_error** error) | list=required, result UTF-16 unit
 err_list_get_double	X:err_list_get_double	int32_t err_list_get_double(err_list* list, int32_t index, double* result, err_error** error) | list=required
 err_list_get_float	X:err_list_get_float	int32_t err_list_get_float(err_list* list, int32_t index, float* result, err_error** error) | list=required
 err_list_get_int	X:err_list_get_int	int32_t err_list_get_int(err_list* list, int32_t index, int32_t* result, err_error** error) | list=required
@@ -37,7 +37,7 @@ err_list_get_nuint	X:err_list_get_nuint	int32_t err_list_get_nuint(err_list* lis
 err_list_get_object	X:err_list_get_object	int32_t err_list_get_object(err_list* list, int32_t index, err_object** result, err_error** error) | borrowed, list=required, nullable result
 err_list_get_sbyte	X:err_list_get_sbyte	int32_t err_list_get_sbyte(err_list* list, int32_t index, int8_t* result, err_error** error) | list=required
 err_list_get_short	X:err_list_get_short	int32_t err_list_get_short(err_list* list, int32_t index, int16_t* result, err_error** error) | list=required
-err_list_get_string	X:err_list_get_string	int32_t err_list_get_string(err_list* list, int32_t index, err_buffer* result, err_error** error) | list=required, nullable result
+err_list_get_string	X:err_list_get_string	int32_t err_list_get_string(err_list* list, int32_t index, err_buffer* result, err_error** error) | list=required, nullable result, result text
 err_list_get_uint	X:err_list_get_uint	int32_t err_list_get_uint(err_list* list, int32_t index, uint32_t* result, err_error** error) | list=required
 err_list_get_ulong	X:err_list_get_ulong	int32_t err_list_get_ulong(err_list* list, int32_t index, uint64_t* result, err_error** error) | list=required
 err_list_get_ushort	X:err_list_get_ushort	int32_t err_list_get_ushort(err_list* list, int32_t index, uint16_t* result, err_error** error) | list=required

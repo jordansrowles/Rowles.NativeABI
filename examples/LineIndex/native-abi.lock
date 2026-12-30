@@ -8,13 +8,13 @@ lines_abi_version	X:lines_abi_version	int32_t lines_abi_version(int32_t* major, 
 lines_buffer_free	X:lines_buffer_free	int32_t lines_buffer_free(const lines_buffer* buffer, lines_error** error)
 lines_cancel_new	X:lines_cancel_new	int32_t lines_cancel_new(lines_cancel** result, lines_error** error) | owned, required result
 lines_cancel_trigger	X:lines_cancel_trigger	int32_t lines_cancel_trigger(lines_cancel* cancel, lines_error** error) | cancel=required
-lines_error_detail	X:lines_error_detail	int32_t lines_error_detail(lines_error* failure, lines_buffer* result, lines_error** error) | failure=required, required result
-lines_error_message	X:lines_error_message	int32_t lines_error_message(lines_error* failure, lines_buffer* result, lines_error** error) | failure=required, required result
+lines_error_detail	X:lines_error_detail	int32_t lines_error_detail(lines_error* failure, lines_buffer* result, lines_error** error) | failure=required, required result, result text
+lines_error_message	X:lines_error_message	int32_t lines_error_message(lines_error* failure, lines_buffer* result, lines_error** error) | failure=required, required result, result text
 lines_error_status	X:lines_error_status	int32_t lines_error_status(lines_error* failure, lines_status* result, lines_error** error) | failure=required | catch global::Rowles.NativeABI.Example.LineIndex.InvalidTextException=100
 lines_file_find	global::Rowles.NativeABI.Example.LineIndex.LineFile|M:Rowles.NativeABI.Example.LineIndex.LineFile.Find(System.String,System.Threading.CancellationToken)	int32_t lines_file_find(lines_file* self, const char* text, size_t text_len, lines_cancel* cancel, lines_list** result, lines_error** error) | text=required, cancel=default, required result, result list of int32_t
 lines_file_get_count	global::Rowles.NativeABI.Example.LineIndex.LineFile|M:Rowles.NativeABI.Example.LineIndex.LineFile.get_Count	int32_t lines_file_get_count(lines_file* self, int32_t* result, lines_error** error)
 lines_file_get_ending	global::Rowles.NativeABI.Example.LineIndex.LineFile|M:Rowles.NativeABI.Example.LineIndex.LineFile.get_Ending	int32_t lines_file_get_ending(lines_file* self, lines_line_ending* result, lines_error** error)
-lines_file_get_line	global::Rowles.NativeABI.Example.LineIndex.LineFile|M:Rowles.NativeABI.Example.LineIndex.LineFile.GetLine(System.Int32)	int32_t lines_file_get_line(lines_file* self, int32_t line, lines_buffer* result, lines_error** error) | required result
+lines_file_get_line	global::Rowles.NativeABI.Example.LineIndex.LineFile|M:Rowles.NativeABI.Example.LineIndex.LineFile.GetLine(System.Int32)	int32_t lines_file_get_line(lines_file* self, int32_t line, lines_buffer* result, lines_error** error) | required result, result text
 lines_file_open	global::Rowles.NativeABI.Example.LineIndex.LineFile|M:Rowles.NativeABI.Example.LineIndex.LineFile.Open(System.String,System.Threading.CancellationToken)	int32_t lines_file_open(const char* path, size_t path_len, lines_cancel* cancel, lines_file** result, lines_error** error) | owned, path=required, cancel=default, required result
 lines_file_summarise	global::Rowles.NativeABI.Example.LineIndex.LineFile|M:Rowles.NativeABI.Example.LineIndex.LineFile.Summarise	int32_t lines_file_summarise(lines_file* self, lines_summary* result, lines_error** error)
 lines_file_visit	X:lines_file_visit	int32_t lines_file_visit(lines_file* file, int32_t from, bool (*visit)(void*, int32_t, int64_t, int32_t), void* visit_context, int32_t* result, lines_error** error) | file=required, visit=required, visit=synchronous
@@ -35,7 +35,7 @@ lines_list_copy_ushort	X:lines_list_copy_ushort	int32_t lines_list_copy_ushort(l
 lines_list_count	X:lines_list_count	int32_t lines_list_count(lines_list* list, int32_t* result, lines_error** error) | list=required
 lines_list_get_bool	X:lines_list_get_bool	int32_t lines_list_get_bool(lines_list* list, int32_t index, bool* result, lines_error** error) | list=required
 lines_list_get_byte	X:lines_list_get_byte	int32_t lines_list_get_byte(lines_list* list, int32_t index, uint8_t* result, lines_error** error) | list=required
-lines_list_get_char	X:lines_list_get_char	int32_t lines_list_get_char(lines_list* list, int32_t index, uint16_t* result, lines_error** error) | list=required
+lines_list_get_char	X:lines_list_get_char	int32_t lines_list_get_char(lines_list* list, int32_t index, uint16_t* result, lines_error** error) | list=required, result UTF-16 unit
 lines_list_get_double	X:lines_list_get_double	int32_t lines_list_get_double(lines_list* list, int32_t index, double* result, lines_error** error) | list=required
 lines_list_get_float	X:lines_list_get_float	int32_t lines_list_get_float(lines_list* list, int32_t index, float* result, lines_error** error) | list=required
 lines_list_get_int	X:lines_list_get_int	int32_t lines_list_get_int(lines_list* list, int32_t index, int32_t* result, lines_error** error) | list=required
@@ -44,7 +44,7 @@ lines_list_get_nuint	X:lines_list_get_nuint	int32_t lines_list_get_nuint(lines_l
 lines_list_get_object	X:lines_list_get_object	int32_t lines_list_get_object(lines_list* list, int32_t index, lines_object** result, lines_error** error) | borrowed, list=required, nullable result
 lines_list_get_sbyte	X:lines_list_get_sbyte	int32_t lines_list_get_sbyte(lines_list* list, int32_t index, int8_t* result, lines_error** error) | list=required
 lines_list_get_short	X:lines_list_get_short	int32_t lines_list_get_short(lines_list* list, int32_t index, int16_t* result, lines_error** error) | list=required
-lines_list_get_string	X:lines_list_get_string	int32_t lines_list_get_string(lines_list* list, int32_t index, lines_buffer* result, lines_error** error) | list=required, nullable result
+lines_list_get_string	X:lines_list_get_string	int32_t lines_list_get_string(lines_list* list, int32_t index, lines_buffer* result, lines_error** error) | list=required, nullable result, result text
 lines_list_get_uint	X:lines_list_get_uint	int32_t lines_list_get_uint(lines_list* list, int32_t index, uint32_t* result, lines_error** error) | list=required
 lines_list_get_ulong	X:lines_list_get_ulong	int32_t lines_list_get_ulong(lines_list* list, int32_t index, uint64_t* result, lines_error** error) | list=required
 lines_list_get_ushort	X:lines_list_get_ushort	int32_t lines_list_get_ushort(lines_list* list, int32_t index, uint16_t* result, lines_error** error) | list=required

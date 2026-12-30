@@ -18,6 +18,8 @@
 - Install the tool with `dotnet tool install --global Rowles.NativeABI.Tool` and run it as `nativeabi`. It writes the header, keeps the lock file and checks published libraries. Use the same version as the package.
 - Put the attributes inside the library or in a separate project and get the same C API. The header now has the library's comments either way. Turn on `GenerateDocumentationFile` in the library to include them.
 - On Windows, publishing places the import library beside the DLL for C and C++ clients. ([e9793bc07](https://github.com/jordansrowles/LeanCorpus/commit/e9793bc077f833210c524e43cfb877a765c72fec))
+- The lock file and the header say what each buffer and list holds, such as text, bytes or `int32_t`, and whether it can be missing. Changing one of these fails the build.
+- Lists with nullable items, such as `string?[]`, accept missing items.
 
 ## Fixed
 

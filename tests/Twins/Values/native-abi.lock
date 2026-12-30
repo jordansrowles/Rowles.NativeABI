@@ -8,8 +8,8 @@ val_buffer_free	X:val_buffer_free	int32_t val_buffer_free(const val_buffer* buff
 val_cancel_new	X:val_cancel_new	int32_t val_cancel_new(val_cancel** result, val_error** error) | owned, required result
 val_cancel_trigger	X:val_cancel_trigger	int32_t val_cancel_trigger(val_cancel* cancel, val_error** error) | cancel=required
 val_echo_address	global::Parks.Values.Echo|M:Parks.Values.Echo.Address(System.IntPtr)	int32_t val_echo_address(void* value, void** result, val_error** error)
-val_echo_bytes	global::Parks.Values.Echo|M:Parks.Values.Echo.Bytes(System.ReadOnlySpan{System.Byte})	int32_t val_echo_bytes(const uint8_t* value, size_t value_count, val_buffer* result, val_error** error) | required result
-val_echo_defaults	global::Parks.Values.Echo|M:Parks.Values.Echo.Defaults(System.Int32,System.String,System.Double,Parks.Values.Mood,System.Char,System.String)	int32_t val_echo_defaults(int32_t count, const char* name, size_t name_len, double area, val_mood mood, uint16_t letter, const char* note, size_t note_len, val_buffer* result, val_error** error) | count=3, name=required, name="Kew \"Gardens\"", area=1.5, mood=7, letter='k', note=optional, note=default, required result
+val_echo_bytes	global::Parks.Values.Echo|M:Parks.Values.Echo.Bytes(System.ReadOnlySpan{System.Byte})	int32_t val_echo_bytes(const uint8_t* value, size_t value_count, val_buffer* result, val_error** error) | required result, result bytes
+val_echo_defaults	global::Parks.Values.Echo|M:Parks.Values.Echo.Defaults(System.Int32,System.String,System.Double,Parks.Values.Mood,System.Char,System.String)	int32_t val_echo_defaults(int32_t count, const char* name, size_t name_len, double area, val_mood mood, uint16_t letter, const char* note, size_t note_len, val_buffer* result, val_error** error) | count=3, name=required, name="Kew \"Gardens\"", area=1.5, mood=7, letter=UTF-16 unit, letter='k', note=optional, note=default, required result, result text
 val_echo_double	global::Parks.Values.Echo|M:Parks.Values.Echo.Double(System.Double)	int32_t val_echo_double(double value, double* result, val_error** error)
 val_echo_flag	global::Parks.Values.Echo|M:Parks.Values.Echo.Flag(System.Boolean)	int32_t val_echo_flag(bool value, bool* result, val_error** error)
 val_echo_heat	global::Parks.Values.Echo|M:Parks.Values.Echo.Heat(System.ReadOnlySpan{System.Single})	int32_t val_echo_heat(const float* value, size_t value_count, val_buffer* result, val_error** error) | result bytes of float
@@ -19,25 +19,25 @@ val_echo_int32	global::Parks.Values.Echo|M:Parks.Values.Echo.Int32(System.Int32)
 val_echo_int64	global::Parks.Values.Echo|M:Parks.Values.Echo.Int64(System.Int64)	int32_t val_echo_int64(int64_t value, int64_t* result, val_error** error)
 val_echo_int8	global::Parks.Values.Echo|M:Parks.Values.Echo.Int8(System.SByte)	int32_t val_echo_int8(int8_t value, int8_t* result, val_error** error)
 val_echo_keywords	global::Parks.Values.Echo|M:Parks.Values.Echo.Keywords(System.Int32,System.Int32,System.Int32,System.Int32)	int32_t val_echo_keywords(int32_t register_, int32_t delete_, int32_t class_, int32_t union_, int32_t* result, val_error** error)
-val_echo_letter	global::Parks.Values.Echo|M:Parks.Values.Echo.Letter(System.Char)	int32_t val_echo_letter(uint16_t value, uint16_t* result, val_error** error)
+val_echo_letter	global::Parks.Values.Echo|M:Parks.Values.Echo.Letter(System.Char)	int32_t val_echo_letter(uint16_t value, uint16_t* result, val_error** error) | value=UTF-16 unit, result UTF-16 unit
 val_echo_maybe_mood	global::Parks.Values.Echo|M:Parks.Values.Echo.MaybeMood(System.Nullable{Parks.Values.Mood})	int32_t val_echo_maybe_mood(const val_mood* value, val_mood* result, bool* has_result, val_error** error)
 val_echo_maybe_number	global::Parks.Values.Echo|M:Parks.Values.Echo.MaybeNumber(System.Nullable{System.Int32})	int32_t val_echo_maybe_number(const int32_t* value, int32_t* result, bool* has_result, val_error** error)
-val_echo_maybe_text	global::Parks.Values.Echo|M:Parks.Values.Echo.MaybeText(System.String)	int32_t val_echo_maybe_text(const char* value, size_t value_len, val_buffer* result, val_error** error) | value=optional, nullable result
+val_echo_maybe_text	global::Parks.Values.Echo|M:Parks.Values.Echo.MaybeText(System.String)	int32_t val_echo_maybe_text(const char* value, size_t value_len, val_buffer* result, val_error** error) | value=optional, nullable result, result text
 val_echo_maybe_wait	global::Parks.Values.Echo|M:Parks.Values.Echo.MaybeWait(System.Nullable{System.TimeSpan})	int32_t val_echo_maybe_wait(const int64_t* value_us, int64_t* result, val_error** error)
 val_echo_mood	global::Parks.Values.Echo|M:Parks.Values.Echo.Mood(Parks.Values.Mood)	int32_t val_echo_mood(val_mood value, val_mood* result, val_error** error)
-val_echo_pair	global::Parks.Values.Echo|M:Parks.Values.Echo.Pair(System.Int32,System.String)	int32_t val_echo_pair(int32_t count, const char* name, size_t name_len, int32_t* result_count, val_buffer* result_name, val_error** error) | name=required
+val_echo_pair	global::Parks.Values.Echo|M:Parks.Values.Echo.Pair(System.Int32,System.String)	int32_t val_echo_pair(int32_t count, const char* name, size_t name_len, int32_t* result_count, val_buffer* result_name, val_error** error) | name=required, required result_name text
 val_echo_single	global::Parks.Values.Echo|M:Parks.Values.Echo.Single(System.Single)	int32_t val_echo_single(float value, float* result, val_error** error)
 val_echo_size	global::Parks.Values.Echo|M:Parks.Values.Echo.Size(System.UIntPtr)	int32_t val_echo_size(size_t value, size_t* result, val_error** error)
 val_echo_swap	global::Parks.Values.Echo|M:Parks.Values.Echo.Swap(System.Int32@,System.Int32@)	int32_t val_echo_swap(int32_t* left, int32_t* right, val_error** error) | left=Ref, right=Ref
-val_echo_text	global::Parks.Values.Echo|M:Parks.Values.Echo.Text(System.String)	int32_t val_echo_text(const char* value, size_t value_len, val_buffer* result, val_error** error) | value=required, required result
+val_echo_text	global::Parks.Values.Echo|M:Parks.Values.Echo.Text(System.String)	int32_t val_echo_text(const char* value, size_t value_len, val_buffer* result, val_error** error) | value=required, required result, result text
 val_echo_try_halve	global::Parks.Values.Echo|M:Parks.Values.Echo.TryHalve(System.Int32,System.Int32@)	int32_t val_echo_try_halve(int32_t value, int32_t* half, bool* result, val_error** error) | half=Out
 val_echo_u_int16	global::Parks.Values.Echo|M:Parks.Values.Echo.UInt16(System.UInt16)	int32_t val_echo_u_int16(uint16_t value, uint16_t* result, val_error** error)
 val_echo_u_int32	global::Parks.Values.Echo|M:Parks.Values.Echo.UInt32(System.UInt32)	int32_t val_echo_u_int32(uint32_t value, uint32_t* result, val_error** error)
 val_echo_u_int64	global::Parks.Values.Echo|M:Parks.Values.Echo.UInt64(System.UInt64)	int32_t val_echo_u_int64(uint64_t value, uint64_t* result, val_error** error)
 val_echo_u_int8	global::Parks.Values.Echo|M:Parks.Values.Echo.UInt8(System.Byte)	int32_t val_echo_u_int8(uint8_t value, uint8_t* result, val_error** error)
 val_echo_wait	global::Parks.Values.Echo|M:Parks.Values.Echo.Wait(System.TimeSpan)	int32_t val_echo_wait(int64_t value_us, int64_t* result_us, val_error** error) | meaning="microseconds"
-val_error_detail	X:val_error_detail	int32_t val_error_detail(val_error* failure, val_buffer* result, val_error** error) | failure=required, required result
-val_error_message	X:val_error_message	int32_t val_error_message(val_error* failure, val_buffer* result, val_error** error) | failure=required, required result
+val_error_detail	X:val_error_detail	int32_t val_error_detail(val_error* failure, val_buffer* result, val_error** error) | failure=required, required result, result text
+val_error_message	X:val_error_message	int32_t val_error_message(val_error* failure, val_buffer* result, val_error** error) | failure=required, required result, result text
 val_error_status	X:val_error_status	int32_t val_error_status(val_error* failure, val_status* result, val_error** error) | failure=required
 val_free	X:val_free	int32_t val_free(void* handle, val_error** error)
 val_list_copy_bool	X:val_list_copy_bool	int32_t val_list_copy_bool(val_list* list, uint8_t* destination, size_t destination_count, size_t* written, val_error** error) | list=required, written=Out
@@ -56,7 +56,7 @@ val_list_copy_ushort	X:val_list_copy_ushort	int32_t val_list_copy_ushort(val_lis
 val_list_count	X:val_list_count	int32_t val_list_count(val_list* list, int32_t* result, val_error** error) | list=required
 val_list_get_bool	X:val_list_get_bool	int32_t val_list_get_bool(val_list* list, int32_t index, bool* result, val_error** error) | list=required
 val_list_get_byte	X:val_list_get_byte	int32_t val_list_get_byte(val_list* list, int32_t index, uint8_t* result, val_error** error) | list=required
-val_list_get_char	X:val_list_get_char	int32_t val_list_get_char(val_list* list, int32_t index, uint16_t* result, val_error** error) | list=required
+val_list_get_char	X:val_list_get_char	int32_t val_list_get_char(val_list* list, int32_t index, uint16_t* result, val_error** error) | list=required, result UTF-16 unit
 val_list_get_double	X:val_list_get_double	int32_t val_list_get_double(val_list* list, int32_t index, double* result, val_error** error) | list=required
 val_list_get_float	X:val_list_get_float	int32_t val_list_get_float(val_list* list, int32_t index, float* result, val_error** error) | list=required
 val_list_get_int	X:val_list_get_int	int32_t val_list_get_int(val_list* list, int32_t index, int32_t* result, val_error** error) | list=required
@@ -65,7 +65,7 @@ val_list_get_nuint	X:val_list_get_nuint	int32_t val_list_get_nuint(val_list* lis
 val_list_get_object	X:val_list_get_object	int32_t val_list_get_object(val_list* list, int32_t index, val_object** result, val_error** error) | borrowed, list=required, nullable result
 val_list_get_sbyte	X:val_list_get_sbyte	int32_t val_list_get_sbyte(val_list* list, int32_t index, int8_t* result, val_error** error) | list=required
 val_list_get_short	X:val_list_get_short	int32_t val_list_get_short(val_list* list, int32_t index, int16_t* result, val_error** error) | list=required
-val_list_get_string	X:val_list_get_string	int32_t val_list_get_string(val_list* list, int32_t index, val_buffer* result, val_error** error) | list=required, nullable result
+val_list_get_string	X:val_list_get_string	int32_t val_list_get_string(val_list* list, int32_t index, val_buffer* result, val_error** error) | list=required, nullable result, result text
 val_list_get_uint	X:val_list_get_uint	int32_t val_list_get_uint(val_list* list, int32_t index, uint32_t* result, val_error** error) | list=required
 val_list_get_ulong	X:val_list_get_ulong	int32_t val_list_get_ulong(val_list* list, int32_t index, uint64_t* result, val_error** error) | list=required
 val_list_get_ushort	X:val_list_get_ushort	int32_t val_list_get_ushort(val_list* list, int32_t index, uint16_t* result, val_error** error) | list=required

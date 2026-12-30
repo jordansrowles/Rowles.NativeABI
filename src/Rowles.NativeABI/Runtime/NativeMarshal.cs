@@ -44,6 +44,23 @@ internal static unsafe class NativeMarshal
         return result;
     }
 
+    /// <summary>Reads text whose items may be left out, each with a null pointer.</summary>
+    public static string?[] OptionalStrings(NativeString* data, nuint count, string name)
+    {
+        var source = Span(data, count, name);
+        var result = new string?[source.Length];
+        for (int i = 0; i < result.Length; i++) result[i] = OptionalString(source[i].Data, source[i].Len, name);
+        return result;
+    }
+
+    public static T?[] OptionalHandles<T>(nint* data, nuint count, string name) where T : class
+    {
+        var source = Span(data, count, name);
+        var result = new T?[source.Length];
+        for (int i = 0; i < result.Length; i++) result[i] = NativeHandles.GetOptional<T>(source[i], name);
+        return result;
+    }
+
     public static T[] Handles<T>(nint* data, nuint count, string name)
     {
         var source = Span(data, count, name);

@@ -250,7 +250,15 @@ An adapter can take the handle as an `nint` instead. It then has to release the 
 | Tuple | One result for each item |
 | Class or interface | A handle. A handle for a type also works where its base type or interface is expected |
 
-Results are stored together, and only if the call succeeds. `NativeProgress` is the exception.
+A comment above each function in the header says what the C types cannot, such as `result text`, `result list of int32_t`
+or `name=optional`. The lock file records the same words, so turning text into bytes fails the build.
+
+A missing value is not the same as an empty one. A result that is `null` in C# is a buffer with a `NULL` pointer or a
+`NULL` handle. Empty text has a pointer and a length of zero. Items of a list can be missing if the C# type says so, as
+in `string?[]`: pass a `NULL` pointer with a length of zero, or a `NULL` handle. Otherwise a missing item is an error.
+
+Results are stored together, and only if the call succeeds. `NativeProgress` is the exception. So is a `Span<T>`
+parameter: the method writes straight into the caller's memory, so it can change part of it and then fail.
 
 To copy a list of numbers at once, call `park_list_count`, make room, then call the copy function for its type, such as
 `park_list_copy_int`. If there is not enough room, it stores nothing.

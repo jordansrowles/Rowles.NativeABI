@@ -7,8 +7,8 @@ cbk_abi_version	X:cbk_abi_version	int32_t cbk_abi_version(int32_t* major, int32_
 cbk_buffer_free	X:cbk_buffer_free	int32_t cbk_buffer_free(const cbk_buffer* buffer, cbk_error** error)
 cbk_cancel_new	X:cbk_cancel_new	int32_t cbk_cancel_new(cbk_cancel** result, cbk_error** error) | owned, required result
 cbk_cancel_trigger	X:cbk_cancel_trigger	int32_t cbk_cancel_trigger(cbk_cancel* cancel, cbk_error** error) | cancel=required
-cbk_error_detail	X:cbk_error_detail	int32_t cbk_error_detail(cbk_error* failure, cbk_buffer* result, cbk_error** error) | failure=required, required result
-cbk_error_message	X:cbk_error_message	int32_t cbk_error_message(cbk_error* failure, cbk_buffer* result, cbk_error** error) | failure=required, required result
+cbk_error_detail	X:cbk_error_detail	int32_t cbk_error_detail(cbk_error* failure, cbk_buffer* result, cbk_error** error) | failure=required, required result, result text
+cbk_error_message	X:cbk_error_message	int32_t cbk_error_message(cbk_error* failure, cbk_buffer* result, cbk_error** error) | failure=required, required result, result text
 cbk_error_status	X:cbk_error_status	int32_t cbk_error_status(cbk_error* failure, cbk_status* result, cbk_error** error) | failure=required
 cbk_free	X:cbk_free	int32_t cbk_free(void* handle, cbk_error** error)
 cbk_list_copy_bool	X:cbk_list_copy_bool	int32_t cbk_list_copy_bool(cbk_list* list, uint8_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
@@ -27,7 +27,7 @@ cbk_list_copy_ushort	X:cbk_list_copy_ushort	int32_t cbk_list_copy_ushort(cbk_lis
 cbk_list_count	X:cbk_list_count	int32_t cbk_list_count(cbk_list* list, int32_t* result, cbk_error** error) | list=required
 cbk_list_get_bool	X:cbk_list_get_bool	int32_t cbk_list_get_bool(cbk_list* list, int32_t index, bool* result, cbk_error** error) | list=required
 cbk_list_get_byte	X:cbk_list_get_byte	int32_t cbk_list_get_byte(cbk_list* list, int32_t index, uint8_t* result, cbk_error** error) | list=required
-cbk_list_get_char	X:cbk_list_get_char	int32_t cbk_list_get_char(cbk_list* list, int32_t index, uint16_t* result, cbk_error** error) | list=required
+cbk_list_get_char	X:cbk_list_get_char	int32_t cbk_list_get_char(cbk_list* list, int32_t index, uint16_t* result, cbk_error** error) | list=required, result UTF-16 unit
 cbk_list_get_double	X:cbk_list_get_double	int32_t cbk_list_get_double(cbk_list* list, int32_t index, double* result, cbk_error** error) | list=required
 cbk_list_get_float	X:cbk_list_get_float	int32_t cbk_list_get_float(cbk_list* list, int32_t index, float* result, cbk_error** error) | list=required
 cbk_list_get_int	X:cbk_list_get_int	int32_t cbk_list_get_int(cbk_list* list, int32_t index, int32_t* result, cbk_error** error) | list=required
@@ -36,7 +36,7 @@ cbk_list_get_nuint	X:cbk_list_get_nuint	int32_t cbk_list_get_nuint(cbk_list* lis
 cbk_list_get_object	X:cbk_list_get_object	int32_t cbk_list_get_object(cbk_list* list, int32_t index, cbk_object** result, cbk_error** error) | borrowed, list=required, nullable result
 cbk_list_get_sbyte	X:cbk_list_get_sbyte	int32_t cbk_list_get_sbyte(cbk_list* list, int32_t index, int8_t* result, cbk_error** error) | list=required
 cbk_list_get_short	X:cbk_list_get_short	int32_t cbk_list_get_short(cbk_list* list, int32_t index, int16_t* result, cbk_error** error) | list=required
-cbk_list_get_string	X:cbk_list_get_string	int32_t cbk_list_get_string(cbk_list* list, int32_t index, cbk_buffer* result, cbk_error** error) | list=required, nullable result
+cbk_list_get_string	X:cbk_list_get_string	int32_t cbk_list_get_string(cbk_list* list, int32_t index, cbk_buffer* result, cbk_error** error) | list=required, nullable result, result text
 cbk_list_get_uint	X:cbk_list_get_uint	int32_t cbk_list_get_uint(cbk_list* list, int32_t index, uint32_t* result, cbk_error** error) | list=required
 cbk_list_get_ulong	X:cbk_list_get_ulong	int32_t cbk_list_get_ulong(cbk_list* list, int32_t index, uint64_t* result, cbk_error** error) | list=required
 cbk_list_get_ushort	X:cbk_list_get_ushort	int32_t cbk_list_get_ushort(cbk_list* list, int32_t index, uint16_t* result, cbk_error** error) | list=required

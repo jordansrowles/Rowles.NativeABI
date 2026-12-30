@@ -199,6 +199,17 @@ internal sealed class TypeMapper
     public bool IsListOfDisposables(ITypeSymbol t) =>
         !_handles.ContainsKey(t) && TryElement(t, out var element, out _) && IsHandle(element) && CanDispose(element);
 
+    /// <summary>What an item of a buffer or list is. char and ushort have one C type, but only one of them is text.</summary>
+    private static string Item(ITypeSymbol t, string c) =>
+        (t.NullableAnnotation == NullableAnnotation.Annotated ? "optional " : "") + (t.SpecialType == SpecialType.System_String ? "text" : IsUtf16(t) ? "UTF-16 units" : c);
+
+    public static bool IsUtf16(ITypeSymbol t) => t.SpecialType == SpecialType.System_Char
+        || t is INamedTypeSymbol n && n.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && IsUtf16(n.TypeArguments[0]);
+
+    /// <summary>Whether the items of a list can be missing.</summary>
+    public static bool HasOptionalItems(ITypeSymbol t) => TryElement(t, out var element, out _)
+        && element.IsReferenceType && element.NullableAnnotation == NullableAnnotation.Annotated;
+
     private static bool TryElement(ITypeSymbol t, out ITypeSymbol element, out string shape)
     {
         element = null; shape = null;
@@ -363,14 +374,15 @@ internal sealed class TypeMapper
         if (!_handles.ContainsKey(t) && TryElement(t, out var element, out var shape))
         {
             string elementCs, elementC, helper;
+            bool optional = HasOptionalItems(t);
             if (_structs.TryGetValue(element, out var es)) { if (es.Sized) return "array of a sized struct, which could never grow"; Dependencies.Add(es.Name); elementC = es.Name; elementCs = Cs(element); helper = "Values"; }
             else if (element.TypeKind == TypeKind.Enum && TryPlain(element, out elementC, out elementCs)) helper = "Enums";
             else if (TryPlain(element, out elementC, out elementCs) && element.SpecialType != SpecialType.System_Boolean && element.SpecialType != SpecialType.System_Char) { elementCs = Cs(element); helper = "Values"; }
-            else if (element.SpecialType == SpecialType.System_String) { elementC = Prefix + "str"; Dependencies.Add(elementC); elementCs = "global::Rowles.NativeABI.Runtime.NativeString"; helper = "Strings"; }
-            else if (TryHandle(element, out elementC)) { elementC += "* const"; elementCs = "nint"; helper = "Handles"; }
+            else if (element.SpecialType == SpecialType.System_String) { elementC = Prefix + "str"; Dependencies.Add(elementC); elementCs = "global::Rowles.NativeABI.Runtime.NativeString"; helper = optional ? "OptionalStrings" : "Strings"; }
+            else if (TryHandle(element, out elementC)) { elementC += "* const"; elementCs = "nint"; helper = optional ? "OptionalHandles" : "Handles"; }
             else return "collection of " + element.ToDisplayString();
             bool writable = shape == "span";
-            m.Parameters.Add(new NativeParameter { CType = (writable || helper == "Handles" ? "" : "const ") + elementC + "*", CsType = elementCs + "*", Name = name });
+            m.Parameters.Add(new NativeParameter { CType = (writable || helper.EndsWith("Handles", StringComparison.Ordinal) ? "" : "const ") + elementC + "*", CsType = elementCs + "*", Name = name });
             m.Parameters.Add(new NativeParameter { CType = "size_t", CsType = "nuint", Name = name + "_count" });
             var arguments = "(" + name + ", " + name + "_count, \"" + name + "\")";
             if (helper == "Values" && (shape == "span" || shape == "rospan"))
@@ -378,7 +390,7 @@ internal sealed class TypeMapper
             else if (writable) return "writable span of " + element.ToDisplayString();
             else
             {
-                var array = "global::Rowles.NativeABI.Runtime.NativeMarshal." + helper + (helper == "Strings" ? "" : "<" + Cs(element) + ">") + arguments;
+                var array = "global::Rowles.NativeABI.Runtime.NativeMarshal." + helper + (helper.EndsWith("Strings", StringComparison.Ordinal) ? "" : "<" + Cs(element) + ">") + arguments;
                 if (helper == "Enums")
                     array = "global::System.Array.ConvertAll(global::Rowles.NativeABI.Runtime.NativeMarshal.Values<" + elementCs + ">" + arguments + ", static item__ => " + ToManaged(element, "item__") + ")";
                 m.Argument = shape == "list" ? "new global::System.Collections.Generic.List<" + Cs(element) + ">(" + array + ")"
@@ -413,6 +425,12 @@ internal sealed class TypeMapper
                     var name = Free(Identifier(part.Name));
                     var reason = TryOut(part.Type, owns, copy == 1 ? name : name.TrimEnd('_') + "_" + copy, "returned__.@" + part.Name, one);
                     if (reason != null) return "tuple with " + reason;
+                    if (part.Type.IsReferenceType)
+                    {
+                        var described = (part.Type.NullableAnnotation == NullableAnnotation.Annotated ? "nullable " : "required ") + one.Parameters[0].Name;
+                        if (one.Elements.Count == 0) one.Elements.Add(described);
+                        else one.Elements[0] = described + one.Elements[0].Substring(one.Parameters[0].Name.Length);
+                    }
                     if (one.Parameters.Any(x => taken.Contains(x.Name) || parts.Parameters.Any(y => y.Name == x.Name))) continue;
                     parts.Add(one);
                     break;
@@ -439,6 +457,7 @@ internal sealed class TypeMapper
             else if (csType == "nint" && cType.EndsWith("*", StringComparison.Ordinal) && cType != "void*")
                 made.Cleanup += "global::Rowles.NativeABI.Runtime.NativeHandles.Rollback(" + staged + "); ";
         }
+        if (IsUtf16(t)) made.Elements.Add(name + " UTF-16 unit");
         if (TryPlain(t, out var c, out var cs)) { Out(c, cs, name, FromManaged(t, value)); return null; }
         if (_structs.TryGetValue(t, out var st))
         {
@@ -451,6 +470,7 @@ internal sealed class TypeMapper
         }
         if (t.SpecialType == SpecialType.System_String || t is IArrayTypeSymbol bytes && bytes.ElementType.SpecialType == SpecialType.System_Byte)
         {
+            made.Elements.Add(name + (t.SpecialType == SpecialType.System_String ? " text" : " bytes"));
             Out(Prefix + "buffer", "global::Rowles.NativeABI.Runtime.NativeBuffer", name, "global::Rowles.NativeABI.Runtime.NativeBuffer.From(" + value + ")");
             return null;
         }
@@ -474,7 +494,7 @@ internal sealed class TypeMapper
             {
                 if (!TryPlain(element, out var bufferType, out _) || element.TypeKind == TypeKind.Enum || element.SpecialType == SpecialType.System_IntPtr)
                     return "unsupported buffer element";
-                made.Elements.Add(name + " bytes of " + bufferType);
+                made.Elements.Add(name + " bytes of " + Item(element, bufferType));
                 var span = value + (shape == "array" ? ".Span" : "");
                 Out(Prefix + "buffer", "global::Rowles.NativeABI.Runtime.NativeBuffer", name,
                     "global::Rowles.NativeABI.Runtime.NativeBuffer.From(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(" + span + "))");
@@ -484,7 +504,8 @@ internal sealed class TypeMapper
                 value = "(" + value + " == null ? null : global::System.Array.ConvertAll(" + value + ", static item__ => " + FromManaged(element, "item__") + "))";
             else if (element.TypeKind == TypeKind.Enum || element.SpecialType == SpecialType.System_IntPtr || !(TryPlain(element, out _, out _) || element.SpecialType == SpecialType.System_String || TryHandle(element, out _)))
                 return "collection of " + element.ToDisplayString();
-            if (TryPlain(element, out var itemType, out _)) made.Elements.Add(name + " list of " + itemType);
+            if (!TryPlain(element, out var itemType, out _)) TryHandle(element, out itemType);
+            made.Elements.Add(name + " list of " + Item(element, itemType));
             Out(Prefix + "list*", "nint", name, "global::Rowles.NativeABI.Runtime.NativeHandles.AddList(" + value + ")");
             UseHandle(Prefix + "list");
             return null;

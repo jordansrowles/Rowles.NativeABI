@@ -112,6 +112,8 @@ internal static class ExportWriter
         foreach (var p in method.Parameters)
         {
             if (p.Type.IsReferenceType && !Receiver(p)) terms.Add(p.Name + (p.NullableAnnotation == NullableAnnotation.Annotated ? "=optional" : "=required"));
+            if (TypeMapper.HasOptionalItems(p.Type)) terms.Add(p.Name + " items=optional");
+            if (TypeMapper.IsUtf16(p.Type)) terms.Add(p.Name + "=UTF-16 unit");
             if (p.HasExplicitDefaultValue)
                 terms.Add(p.Name + "=" + (p.ExplicitDefaultValue == null ? "default" : SymbolDisplay.FormatPrimitive(p.ExplicitDefaultValue, true, false)));
             if (p.RefKind == RefKind.Ref || p.RefKind == RefKind.Out) terms.Add(p.Name + "=" + p.RefKind + (p.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProgressAttribute") ? ", stored on failure too" : ""));

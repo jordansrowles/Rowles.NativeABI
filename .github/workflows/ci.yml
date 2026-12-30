@@ -37,9 +37,9 @@ jobs:
       - name: Build
         run: dotnet build tests/Rowles.NativeABI.Tests -c Release -f ${{ matrix.framework }}
       - name: Library tests
-        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll --minimum-expected-tests 210
+        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll --minimum-expected-tests 240
       - name: Native tests
-        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll --explicit only --minimum-expected-tests 10
+        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll --explicit only --minimum-expected-tests 11
       - name: Record what was tested
         if: always()
         shell: bash

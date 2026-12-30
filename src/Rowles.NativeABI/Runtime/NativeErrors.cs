@@ -30,6 +30,7 @@ internal static class NativeErrors
     public static NativeStatus Classify(Exception exception) => exception switch
     {
         NativeHandleException => NativeStatus.InvalidHandle,
+        NativeCancelledException => NativeStatus.Cancelled,
         _ when NativeHooks.Classify(exception) is var mapped and not 0 => (NativeStatus)mapped,
         OperationCanceledException => NativeStatus.Cancelled,
         ObjectDisposedException => NativeStatus.Closed,

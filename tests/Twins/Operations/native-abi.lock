@@ -1,0 +1,65 @@
+ops_ending	T:Parks.Operations.Ending	enum int32_t WELL=0 THROW=1 NO_TASK=2 FAULT=3 CANCEL=4 TIME_OUT=5
+ops_status	T:Rowles.NativeABI.Runtime.NativeStatus	enum int32_t OK=0 INVALID_ARGUMENT=1 INVALID_HANDLE=2 NOT_FOUND=3 IO=4 CORRUPT=5 CANCELLED=8 CLOSED=9 TIMEOUT=10 UNSUPPORTED=11 INVALID_STATE=12 OUT_OF_MEMORY=13 FORKED=14 INTERNAL=99
+ops_buffer	S:ops_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+ops_guid	S:ops_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
+ops_str	S:ops_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+ops_abi_version	X:ops_abi_version	int32_t ops_abi_version(int32_t* major, int32_t* minor, int32_t* patch, ops_error** error)
+ops_buffer_free	X:ops_buffer_free	int32_t ops_buffer_free(const ops_buffer* buffer, ops_error** error)
+ops_cancel_new	X:ops_cancel_new	int32_t ops_cancel_new(ops_cancel** result, ops_error** error) | owned, required result
+ops_cancel_trigger	X:ops_cancel_trigger	int32_t ops_cancel_trigger(ops_cancel* cancel, ops_error** error) | cancel=required
+ops_count_ducks_finish	X:ops_count_ducks_finish	int32_t ops_count_ducks_finish(ops_operation* operation, int32_t* result, ops_error** error) | finishes ops_count_ducks_start
+ops_count_ducks_start	X:ops_count_ducks_start	int32_t ops_count_ducks_start(ops_pond* pond, int32_t ducks, ops_operation** result, ops_error** error) | finished by ops_count_ducks_finish, pond=optional
+ops_count_geese_finish	X:ops_count_geese_finish	int32_t ops_count_geese_finish(ops_operation* operation, int32_t* result, ops_error** error) | finishes ops_count_geese_start
+ops_count_geese_start	X:ops_count_geese_start	int32_t ops_count_geese_start(int32_t geese, ops_operation** result, ops_error** error) | finished by ops_count_geese_finish
+ops_depth_finish	X:ops_depth_finish	int32_t ops_depth_finish(ops_operation* operation, double* result, bool* has_result, ops_error** error) | finishes ops_depth_start
+ops_depth_start	X:ops_depth_start	int32_t ops_depth_start(bool known, ops_operation** result, ops_error** error) | finished by ops_depth_finish
+ops_describe_finish	X:ops_describe_finish	int32_t ops_describe_finish(ops_operation* operation, ops_buffer* result, ops_error** error) | finishes ops_describe_start, required result, result text
+ops_describe_start	X:ops_describe_start	int32_t ops_describe_start(ops_pond* pond, const char* text, size_t text_len, ops_cancel* cancel, ops_operation** result, ops_error** error) | finished by ops_describe_finish, pond=required, text=required
+ops_end_finish	X:ops_end_finish	int32_t ops_end_finish(ops_operation* operation, ops_error** error) | finishes ops_end_start
+ops_end_start	X:ops_end_start	int32_t ops_end_start(ops_ending ending, ops_operation** result, ops_error** error) | finished by ops_end_finish
+ops_error_detail	X:ops_error_detail	int32_t ops_error_detail(ops_error* failure, ops_buffer* result, ops_error** error) | failure=required, required result, result text
+ops_error_message	X:ops_error_message	int32_t ops_error_message(ops_error* failure, ops_buffer* result, ops_error** error) | failure=required, required result, result text
+ops_error_status	X:ops_error_status	int32_t ops_error_status(ops_error* failure, ops_status* result, ops_error** error) | failure=required
+ops_find_note_finish	X:ops_find_note_finish	int32_t ops_find_note_finish(ops_operation* operation, ops_buffer* result, ops_error** error) | finishes ops_find_note_start, nullable result, result text
+ops_find_note_start	X:ops_find_note_start	int32_t ops_find_note_start(bool any, ops_operation** result, ops_error** error) | finished by ops_find_note_finish
+ops_free	X:ops_free	int32_t ops_free(void* handle, ops_error** error)
+ops_insist_finish	X:ops_insist_finish	int32_t ops_insist_finish(ops_operation* operation, ops_buffer* result, ops_error** error) | finishes ops_insist_start, required result, result text
+ops_insist_start	X:ops_insist_start	int32_t ops_insist_start(ops_pond* pond, const char* text, size_t text_len, ops_cancel* cancel, ops_operation** result, ops_error** error) | finished by ops_insist_finish, pond=required, text=required
+ops_list_copy_bool	X:ops_list_copy_bool	int32_t ops_list_copy_bool(ops_list* list, uint8_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_byte	X:ops_list_copy_byte	int32_t ops_list_copy_byte(ops_list* list, uint8_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_char	X:ops_list_copy_char	int32_t ops_list_copy_char(ops_list* list, uint16_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_double	X:ops_list_copy_double	int32_t ops_list_copy_double(ops_list* list, double* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_float	X:ops_list_copy_float	int32_t ops_list_copy_float(ops_list* list, float* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_int	X:ops_list_copy_int	int32_t ops_list_copy_int(ops_list* list, int32_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_long	X:ops_list_copy_long	int32_t ops_list_copy_long(ops_list* list, int64_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_nuint	X:ops_list_copy_nuint	int32_t ops_list_copy_nuint(ops_list* list, size_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_sbyte	X:ops_list_copy_sbyte	int32_t ops_list_copy_sbyte(ops_list* list, int8_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_short	X:ops_list_copy_short	int32_t ops_list_copy_short(ops_list* list, int16_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_uint	X:ops_list_copy_uint	int32_t ops_list_copy_uint(ops_list* list, uint32_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_ulong	X:ops_list_copy_ulong	int32_t ops_list_copy_ulong(ops_list* list, uint64_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_copy_ushort	X:ops_list_copy_ushort	int32_t ops_list_copy_ushort(ops_list* list, uint16_t* destination, size_t destination_count, size_t* written, ops_error** error) | list=required, written=Out
+ops_list_count	X:ops_list_count	int32_t ops_list_count(ops_list* list, int32_t* result, ops_error** error) | list=required
+ops_list_get_bool	X:ops_list_get_bool	int32_t ops_list_get_bool(ops_list* list, int32_t index, bool* result, ops_error** error) | list=required
+ops_list_get_byte	X:ops_list_get_byte	int32_t ops_list_get_byte(ops_list* list, int32_t index, uint8_t* result, ops_error** error) | list=required
+ops_list_get_char	X:ops_list_get_char	int32_t ops_list_get_char(ops_list* list, int32_t index, uint16_t* result, ops_error** error) | list=required, result UTF-16 unit
+ops_list_get_double	X:ops_list_get_double	int32_t ops_list_get_double(ops_list* list, int32_t index, double* result, ops_error** error) | list=required
+ops_list_get_float	X:ops_list_get_float	int32_t ops_list_get_float(ops_list* list, int32_t index, float* result, ops_error** error) | list=required
+ops_list_get_int	X:ops_list_get_int	int32_t ops_list_get_int(ops_list* list, int32_t index, int32_t* result, ops_error** error) | list=required
+ops_list_get_long	X:ops_list_get_long	int32_t ops_list_get_long(ops_list* list, int32_t index, int64_t* result, ops_error** error) | list=required
+ops_list_get_nuint	X:ops_list_get_nuint	int32_t ops_list_get_nuint(ops_list* list, int32_t index, size_t* result, ops_error** error) | list=required
+ops_list_get_object	X:ops_list_get_object	int32_t ops_list_get_object(ops_list* list, int32_t index, ops_object** result, ops_error** error) | borrowed, list=required, nullable result
+ops_list_get_sbyte	X:ops_list_get_sbyte	int32_t ops_list_get_sbyte(ops_list* list, int32_t index, int8_t* result, ops_error** error) | list=required
+ops_list_get_short	X:ops_list_get_short	int32_t ops_list_get_short(ops_list* list, int32_t index, int16_t* result, ops_error** error) | list=required
+ops_list_get_string	X:ops_list_get_string	int32_t ops_list_get_string(ops_list* list, int32_t index, ops_buffer* result, ops_error** error) | list=required, nullable result, result text
+ops_list_get_uint	X:ops_list_get_uint	int32_t ops_list_get_uint(ops_list* list, int32_t index, uint32_t* result, ops_error** error) | list=required
+ops_list_get_ulong	X:ops_list_get_ulong	int32_t ops_list_get_ulong(ops_list* list, int32_t index, uint64_t* result, ops_error** error) | list=required
+ops_list_get_ushort	X:ops_list_get_ushort	int32_t ops_list_get_ushort(ops_list* list, int32_t index, uint16_t* result, ops_error** error) | list=required
+ops_live_handles	X:ops_live_handles	int32_t ops_live_handles(int32_t* result, ops_error** error)
+ops_operation_wait	X:ops_operation_wait	int32_t ops_operation_wait(ops_operation* operation, uint32_t timeout_ms, bool* result, ops_error** error) | operation=required
+ops_pond_get_name	global::Parks.Operations.Pond|M:Parks.Operations.Pond.get_Name	int32_t ops_pond_get_name(ops_pond* self, ops_buffer* result, ops_error** error) | required result, result text
+ops_pond_get_open	global::Parks.Operations.Pond|M:Parks.Operations.Pond.get_Open	int32_t ops_pond_get_open(int32_t* result, ops_error** error)
+ops_pond_new	global::Parks.Operations.Pond|M:Parks.Operations.Pond.#ctor(System.String)	int32_t ops_pond_new(const char* name, size_t name_len, ops_pond** result, ops_error** error) | owned, name=required
+ops_rest_finish	X:ops_rest_finish	int32_t ops_rest_finish(ops_operation* operation, int64_t* result_us, ops_error** error) | finishes ops_rest_start
+ops_rest_start	X:ops_rest_start	int32_t ops_rest_start(int64_t time_us, ops_operation** result, ops_error** error) | finished by ops_rest_finish
+ops_valve_open	global::Parks.Operations.Valve|M:Parks.Operations.Valve.Open	int32_t ops_valve_open(ops_error** error)
+ops_valve_shut	global::Parks.Operations.Valve|M:Parks.Operations.Valve.Shut	int32_t ops_valve_shut(ops_error** error)

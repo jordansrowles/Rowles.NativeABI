@@ -49,6 +49,10 @@ internal static class NativeCommon
     [NativeExport("~cancel_trigger")]
     public static void CancelTrigger(NativeCancel cancel) => cancel.Source.Cancel();
 
+    /// <summary>Waits until an operation is done or the time is up. Zero only looks. How it ended is for its finish function to say.</summary>
+    [NativeExport("~operation_wait")]
+    public static bool OperationWait(NativeOperation operation, uint timeoutMs) => operation.Wait(timeoutMs);
+
     [NativeExport("~list_count")]
     public static int ListCount(NativeList list) => list.Items.Length;
     [NativeExport("~list_get_object")]

@@ -73,6 +73,7 @@ internal sealed class Manifest
     {
         if (symbol.StartsWith(prefix + "_list_", StringComparison.Ordinal)) return prefix + "_list";
         if (symbol.StartsWith(prefix + "_cancel_", StringComparison.Ordinal)) return prefix + "_cancel";
+        if (symbol == prefix + "_operation_wait") return prefix + "_operation";
         return "";
     }
 

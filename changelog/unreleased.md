@@ -24,6 +24,7 @@
 - The details of an error end with the C API and version of the library.
 - `report --json` lists each function and each left-out member as a record.
 - `review` says which libraries it did not compare.
+- Set `Async = true` on a `NativeExport` that returns a `Task`. C gets a function that starts it and one that takes the result, and can wait, cancel or walk away in between. Libraries without such a method do not change.
 
 ## Fixed
 

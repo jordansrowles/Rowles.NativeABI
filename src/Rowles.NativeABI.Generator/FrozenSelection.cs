@@ -48,6 +48,14 @@ internal sealed class FrozenSelection
         return false;
     }
 
+    /// <summary>The two functions of an operation are no use without each other.</summary>
+    internal bool IncludesBoth(string start, string finish, IMethodSymbol method)
+    {
+        bool one = Includes(start, method), two = Includes(finish, method);
+        if (one != two) throw new InvalidDataException("Select both " + start + " and " + finish);
+        return one;
+    }
+
     private static void CheckTarget(ContractEntry binding, IMethodSymbol method)
     {
         if (binding.Target != ManifestBuilder.Target(method))

@@ -21,6 +21,9 @@
     <Project Path="tests/Twins/Inheritance/Inside/Inheritance.Inside.csproj" />
     <Project Path="tests/Twins/Inheritance/Library/Inheritance.Library.csproj" />
     <Project Path="tests/Twins/Inheritance/Outside/Inheritance.Outside.csproj" />
+    <Project Path="tests/Twins/Operations/Inside/Operations.Inside.csproj" />
+    <Project Path="tests/Twins/Operations/Library/Operations.Library.csproj" />
+    <Project Path="tests/Twins/Operations/Outside/Operations.Outside.csproj" />
     <Project Path="tests/Twins/Shapes/Inside/Shapes.Inside.csproj" />
     <Project Path="tests/Twins/Shapes/Library/Shapes.Library.csproj" />
     <Project Path="tests/Twins/Shapes/Outside/Shapes.Outside.csproj" />

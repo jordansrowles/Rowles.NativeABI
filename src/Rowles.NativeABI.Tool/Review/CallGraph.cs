@@ -44,6 +44,8 @@ internal sealed class CallGraph(HashSet<Assembly> scope)
             node.ViaDispatch[symbol] = indirect;
             // The end of any call can dispose an object that was freed meanwhile. That belongs to the free function,
             // which reaches the same code, so following it here would blame every export for every Dispose.
+            // The end of an operation does the same for the objects that it kept.
+            if (method.Name == "Release" && method.DeclaringType?.FullName == "Rowles.NativeABI.Runtime.NativeOperation") continue;
             if (method.Name == "Unpin" && method.DeclaringType?.FullName == "Rowles.NativeABI.Runtime.NativeHandles") continue;
             foreach (var edge in node.Possible) pending.Push((edge, true));
             foreach (var edge in node.Direct) pending.Push((edge, indirect));

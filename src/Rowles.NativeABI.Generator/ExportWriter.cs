@@ -114,29 +114,20 @@ internal static class ExportWriter
         if (contract.Meaning != null) terms.Add("meaning=" + SymbolDisplay.FormatLiteral(contract.Meaning, true));
         foreach (var p in method.Parameters)
         {
-            if (p.Type.IsReferenceType && !Receiver(p)) terms.Add(p.Name + (p.NullableAnnotation == NullableAnnotation.Annotated ? "=optional" : "=required"));
-            if (TypeMapper.HasOptionalItems(p.Type)) terms.Add(p.Name + " items=optional");
-            if (TypeMapper.IsUtf16(p.Type)) terms.Add(p.Name + "=UTF-16 unit");
-            if (p.HasExplicitDefaultValue)
-                terms.Add(p.Name + "=" + (p.ExplicitDefaultValue == null ? "default" : SymbolDisplay.FormatPrimitive(p.ExplicitDefaultValue, true, false)));
+            terms.AddRange(Terms(p, Receiver(p)));
             if (p.RefKind == RefKind.Ref || p.RefKind == RefKind.Out) terms.Add(p.Name + "=" + p.RefKind + (p.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProgressAttribute") ? ", stored on failure too" : ""));
             if (p.Type.TypeKind == TypeKind.Delegate) terms.Add(p.Name + "=synchronous");
         }
         if (closed != null) terms.Add("closes " + (self == null ? method.Parameters[0].Name : "self"));
         if (method.ReturnType.IsReferenceType) terms.Add(method.ReturnNullableAnnotation == NullableAnnotation.Annotated ? "nullable result" : "required result");
         terms.AddRange(r.Elements);
-        var detail = string.Join(", ", terms);
         var seen = new HashSet<string>();
         foreach (var parameter in native.Concat(r.Parameters))
             if (!seen.Add(parameter.Name)) return "parameter name clash";
         native.AddRange(r.Parameters);
 
-        var csParameters = string.Join(", ", native.Select(n => n.CsType + " " + n.Name));
-        var forward = string.Join(", ", native.Select(n => n.Name));
         var expression = string.Format(call.Replace("{0}", "\u0001"), new object[0]).Replace("\u0001", string.Join(", ", arguments));
         var isVoid = r.Parameters.Count == 0;
-        // Handles read by the body are held until it returns, so freeing one on another thread cannot dispose it mid-call.
-        var holds = native.Any(n => n.CsType == "nint" || n.CsType == "nint*");
         var commit = r.Prepare + prepare + r.Store + after;
         if (r.Cleanup.Length > 0)
             commit = "try { " + commit + "} catch { " + r.Cleanup + "throw; }";
@@ -146,6 +137,27 @@ internal static class ExportWriter
             work = "        global::Rowles.NativeABI.Runtime.NativeHandles.BeginClose<" + TypeMapper.Cs(closed) + ">(" + native[0].Name + ", \"" + native[0].Name + "\");\n        bool closed__ = false;\n        try\n        {\n"
                 + before + work + "        closed__ = true;\n        }\n        finally { global::Rowles.NativeABI.Runtime.NativeHandles.EndClose(" + native[0].Name + ", closed__); }\n";
         else work = before + work;
+        exports.Add(Made(mapper, method, symbol, identity, origin, native, first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + work, terms, HeaderWriter.Summary(documented ?? method, mapper.Documentation)));
+        return null;
+    }
+
+    internal static IEnumerable<string> Terms(IParameterSymbol p, bool receiver)
+    {
+        if (p.Type.IsReferenceType && !receiver) yield return p.Name + (p.NullableAnnotation == NullableAnnotation.Annotated ? "=optional" : "=required");
+        if (TypeMapper.HasOptionalItems(p.Type)) yield return p.Name + " items=optional";
+        if (TypeMapper.IsUtf16(p.Type)) yield return p.Name + "=UTF-16 unit";
+        if (p.HasExplicitDefaultValue)
+            yield return p.Name + "=" + (p.ExplicitDefaultValue == null ? "default" : SymbolDisplay.FormatPrimitive(p.ExplicitDefaultValue, true, false));
+    }
+
+    /// <summary>Puts the body in the frame that every export has, and describes it for the header and the lock.</summary>
+    internal static Export Made(TypeMapper mapper, IMethodSymbol method, string symbol, string identity, string origin, List<NativeParameter> native, string body, List<string> terms, string summary)
+    {
+        var detail = string.Join(", ", terms);
+        var csParameters = string.Join(", ", native.Select(n => n.CsType + " " + n.Name));
+        var forward = string.Join(", ", native.Select(n => n.Name));
+        // Handles read by the body are held until it returns, so freeing one on another thread cannot dispose it mid-call.
+        var holds = native.Any(n => n.CsType == "nint" || n.CsType == "nint*");
         // The export frame holds no buffers and never inlines the body: dotnet/runtime #136201 aborts the
         // process when the first call into the library lands in a frame with a stack cookie.
         var cs = "    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = \"" + symbol + "\", CallConvs = [typeof(global::System.Runtime.CompilerServices.CallConvCdecl)])]\n"
@@ -154,13 +166,12 @@ internal static class ExportWriter
             + "        catch (global::System.Exception exception__) { return global::Rowles.NativeABI.Runtime.NativeErrors.Capture(exception__, error); }\n" + (holds ? "        finally { global::Rowles.NativeABI.Runtime.NativeHandles.Unpin(mark__); }\n" : "") + "    }\n"
             + "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
             + "    private static void body_" + symbol + "(" + csParameters + ")\n    {\n"
-            + first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + work + "    }\n";
+            + body + "    }\n";
         var signature = "int32_t " + symbol + "(" + string.Concat(native.Select(n => (n.CType.Contains("$") ? n.CType.Replace("$", n.Name) : n.CType + " " + n.Name) + ", ")) + mapper.Prefix + "error** error)";
-        exports.Add(new Export { Symbol = symbol, Identity = identity, CSignature = signature + (detail.Length == 0 ? "" : " | " + detail),
+        return new Export { Symbol = symbol, Identity = identity, CSignature = signature + (detail.Length == 0 ? "" : " | " + detail),
             Target = ManifestBuilder.Target(method), Kind = origin == "written" ? ManifestBuilder.Kind(method) : "projection",
-            Dependencies = mapper.Dependencies.ToArray(), CsCode = cs, Origin = origin, Header = HeaderWriter.Summary(documented ?? method, mapper.Documentation)
-            + (detail.Length == 0 ? "" : "/* " + detail.Replace("*/", "* /") + " */\n") + (mapper.Prefix + "api ").ToUpperInvariant() + signature + ";\n" });
-        return null;
+            Dependencies = mapper.Dependencies.ToArray(), CsCode = cs, Origin = origin, Header = summary
+            + (detail.Length == 0 ? "" : "/* " + detail.Replace("*/", "* /") + " */\n") + (mapper.Prefix + "api ").ToUpperInvariant() + signature + ";\n" };
     }
 
     private static IEnumerable<ITypeSymbol> Handles(ITypeSymbol t) => t is INamedTypeSymbol { IsTupleType: true } tuple ? tuple.TupleElements.Select(e => e.Type) : new[] { t };

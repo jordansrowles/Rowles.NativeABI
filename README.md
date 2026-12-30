@@ -54,6 +54,6 @@ if (lines_file_get_line(file, 42, &text, NULL) == 0) {
 
 Once other people depend on that API, you can freeze it so new public methods stay out of the C API until you choose to export them.
 
-The [guide](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/docs/guide.md) walks through setup and publishing, then covers ownership, errors, callbacks and checking for breaking changes. If you want to hack on it, start with [how the tests work](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/docs/testing.md). Rowles.NativeABI is still at 0.x and targets .NET 10 and 11 on 64-bit platforms.
+The [guide](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/docs/guide.md) walks through setup and publishing, then covers ownership, errors, callbacks, `Task` methods and checking for breaking changes. If you want to hack on it, start with [how the tests work](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/docs/testing.md). Rowles.NativeABI is still at 0.x and targets .NET 10 and 11 on 64-bit platforms.
 
 The licence is [Apache 2.0 with the LLVM exception](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/LICENCE), so you can ship what you build with it under any licence you like.

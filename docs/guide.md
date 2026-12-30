@@ -11,6 +11,7 @@ Start with a small library, then read the parts you need. The examples use the p
 - [How values cross](#how-values-cross)
 - [Errors](#errors)
 - [Callbacks and cancellation](#callbacks-and-cancellation)
+- [Asynchronous methods](#asynchronous-methods)
 - [Change the API safely](#change-the-api-safely)
 - [Freeze the API](#freeze-the-api)
 - [Check a release](#check-a-release)
@@ -102,7 +103,8 @@ uses the library.
 | `NativeProgress` | `out` parameter | Stores the value even if the call fails |
 
 Use `NativeExport` to write a small adapter when a method does not fit C, or to choose its exact name. For example, an
-adapter can poll a `Task`, or close something with a timeout. Methods that cannot cross are left out, and the build
+adapter can turn a dictionary into a list, or close something with a timeout. If the method returns a `Task`, see
+[asynchronous methods](#asynchronous-methods). Methods that cannot cross are left out, and the build
 fails if you named one. `report` lists what was left out and why.
 
 Your XML comments become comments in the header if `GenerateDocumentationFile` is on in the library's project.
@@ -305,6 +307,52 @@ exception through it.
 A method with a `CancellationToken` takes a `park_cancel`. Make one with `park_cancel_new`, and call
 `park_cancel_trigger` from any thread. Pass `NULL` if you do not need it.
 
+## Asynchronous methods
+
+Methods that return a `Task` are left out unless you ask for them. Write an adapter with `Async = true`:
+
+```csharp
+[NativeExport("park_forecast", Async = true)]
+internal static Task<string> Forecast(string place, CancellationToken cancel) => Weather.ForecastAsync(place, cancel);
+```
+
+C gets one function that starts the work and one that takes the result. In between, it can do something else:
+
+```c
+static int32_t forecast(void)
+{
+    park_operation *work = NULL;
+    park_buffer text = {NULL, 0};
+    bool ready = false;
+    int32_t status = park_forecast_start("Kew", PARK_NTS, NULL, &work, NULL);
+    if (status != PARK_STATUS_OK) return status;
+
+    while (!ready && status == PARK_STATUS_OK)
+        status = park_operation_wait(work, 100, &ready, NULL);
+    if (ready) status = park_forecast_finish(work, &text, NULL);
+    if (text.data) printf("%.*s\n", (int)text.len, (const char *)text.data);
+    park_buffer_free(&text, NULL);
+    park_free(work, NULL);
+    return status;
+}
+```
+
+`park_operation_wait` waits for a number of milliseconds, and zero only looks. It says whether the work is done, not how
+it ended. Any thread can wait.
+
+The finish function works once. Before the work is done it returns `PARK_STATUS_INVALID_STATE`, and you can try again.
+This is also where you get the exception if the work failed. Cancelled work always has `PARK_STATUS_CANCELLED`.
+
+The start function runs the method until its first `await` that has to wait, so a slow beginning keeps the caller waiting
+too. If the method throws before it returns a task, the start function fails and there is no operation.
+
+You can free what you passed as soon as the start function returns. Text is copied, and objects stay open until the work
+is done. You can also free the operation early, which means that you do not want the result. The work goes on, so trigger
+its `park_cancel` first if it should stop. Work that never ends keeps its objects for ever, so give it a time limit.
+
+An operation takes values, text, handles and a `CancellationToken`, and results in a value, text or nothing. It refuses an
+object that something else could close while it runs: one that belongs to another object, or whose type has `ClosedBy`.
+
 ## Change the API safely
 
 `native-abi.lock` is the API you have published. Commit it. A build fails if a function would disappear, or change its
@@ -400,5 +448,6 @@ You can also pin a frozen release with `NativeABIExpectedVersion`, `NativeABIExp
 - 64-bit only. Linux x64, Linux ARM64 and Windows x64 are tested. macOS is not.
 - Open generic methods and types are left out. Export a closed type such as `Box<int>`.
 - Init-only properties have no setter. Use a constructor or a factory.
-- `async` methods need an adapter.
+- Methods that return a `Task` need [an adapter](#asynchronous-methods). `ValueTask` and asynchronous streams have no C
+  form yet, and `async void` methods are always left out.
 - .NET can change how the process handles signals when it loads.

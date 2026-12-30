@@ -51,6 +51,18 @@ internal sealed class TypeMapper
         _newHandles.Clear();
     }
 
+    /// <summary>Uses the handle of an operation, and returns its C type.</summary>
+    public string Operation()
+    {
+        UseHandle(Prefix + "operation");
+        return Prefix + "operation*";
+    }
+
+    /// <summary>Whether a value can go into an operation or come out of it. Text is copied, and nothing else refers to memory or needs releasing.</summary>
+    public bool IsPlainValue(ITypeSymbol t) => t.SpecialType is SpecialType.System_String || t.ToDisplayString() is "System.Guid" or "System.TimeSpan"
+        || t.SpecialType != SpecialType.System_IntPtr && t.TypeKind != TypeKind.Pointer && TryPlain(t, out _, out _)
+        || t is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n && IsPlainValue(n.TypeArguments[0]);
+
     /// <summary>Forgets the types that only the rejected export used.</summary>
     public void Reject()
     {

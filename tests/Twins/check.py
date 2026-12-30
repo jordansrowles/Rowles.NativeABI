@@ -18,12 +18,13 @@ if not __debug__:
 OK, INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE, FORKED, INTERNAL = 0, 1, 2, 12, 14, 99
 PATIENCE = 60
 
-# One waits for the other, in free_while_used.
-WAITING = {"gate_hold", "counts_let_go"}
+# These wait for each other, in free_while_used and wait_together.
+WAITING = {"gate_hold", "counts_let_go", "valve_shut"}
 
 # Functions that cannot succeed, and why. Anything else that never succeeds is a gap in these checks.
 ALWAYS_FAIL = {
     "err_fail": "It throws the exception that it is asked for.",
+    "ops_insist_finish": "Its work always ends with an error.",
 }
 SCALARS = {
     "bool": c.c_bool, "size_t": c.c_size_t, "float": c.c_float, "double": c.c_double,
@@ -80,6 +81,8 @@ class Library:
         self.flags = {row[0] for row in lock if row[2].startswith("flags ")}
         self.succeeded = set()
         self.functions = {}
+        # An operation has a function that starts it and one that takes its result.
+        self.operations = set(re.findall(rf"^[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)_start\(.*{self.prefix}_operation\*\* result,", text, re.M))
         for name, parameters in re.findall(rf"^[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\((.*)\);$", text, re.M):
             # Commas inside a callback's own parameter list do not separate parameters.
             parts = re.split(r", (?![^()]*\)(?:,|$))", parameters)
@@ -282,56 +285,148 @@ def one_mistake(library, name, values):
     return answers
 
 
-def uses(library):
-    """Calls every function with ordinary values, on every kind of object that the library can make."""
-    answers, made, tried = [], {}, set()
+def ordinary(library, name, variant, made, receiver=None):
+    """Three different sets of values that a function should accept, with room for its results."""
+    parameters = library.functions[name][:-1]
 
     def handle_for(target):
         return made.get(target) or made.get(DERIVED.get(target))
 
-    skipped = {"free", "buffer_free", "live_handles"} | WAITING | library.closers
+    values, results, keep = [], [], []
+    for position, parameter in enumerate(parameters):
+        previous = values[-1] if values else None
+        if library.is_result(parameters, position):
+            room = library.storage(parameter, 0)
+            results.append((parameter, room))
+            value = c.addressof(room)
+        elif parameter.callback:
+            value = parameter.callback
+        elif library.is_handle(parameter):
+            value = receiver if position == 0 and receiver else handle_for(parameter.target)
+        elif parameter.name.endswith("_len") or parameter.name.endswith("_count") and "*" not in parameter.type and previous:
+            value = min(variant + 1, 3) if parameter.name.endswith("_count") else 3
+        elif "* const*" in parameter.type:
+            value = (c.c_void_p * 3)(*[handle_for(parameter.target)] * 3)
+        elif parameter.target in library.constants:
+            known = library.constants[parameter.target]
+            wanted = [known[(variant + turn) % len(known)] for turn in range(3)]
+            value = (parameter_type(library, parameter) * 3)(*wanted) if "*" in parameter.type else wanted[0]
+        elif parameter.type == "const char*":
+            value = [b"tea", b"ale", b"jam"][variant]
+        elif parameter.target.endswith("_str"):
+            value = (Text * 3)(*[Text(c.cast(c.c_char_p(word), c.c_void_p), 3) for word in (b"oak", b"ash", b"oak")])
+        elif "*" in parameter.type:
+            room = library.storage(parameter, 0)
+            value = room
+        else:
+            value = parameter.ctype(variant).value
+        if isinstance(value, c.Array) or isinstance(value, bytes):
+            keep.append(value)
+            value = c.cast(value, c.c_void_p).value
+        values.append(value)
+    return values, results, keep
+
+
+def operation(library, name, made):
+    """Starts an operation, waits for it and takes its result. Only its own finish function can do that, once."""
+    answers, start, finish = [], name + "_start", name + "_finish"
+    for variant in range(3):
+        values, results, keep = ordinary(library, start, variant, made)
+        status, message = library.call(start, *values)
+        answers.append((start, variant, status, message))
+        if status != OK:
+            continue
+        handle, ready = c.cast(results[0][1], c.POINTER(c.c_void_p))[0], c.c_bool()
+        assert library.call("operation_wait", handle, PATIENCE * 1000, c.byref(ready))[0] == OK and ready.value, f"{name} did not end"
+        mine = {**made, library.prefix + "_operation": handle}
+        for other in sorted(library.operations - {name}):
+            wrong, room, _ = ordinary(library, other + "_finish", 0, mine)
+            assert library.call(other + "_finish", *wrong)[0] == INVALID_HANDLE, f"{other}_finish took {name}"
+        inputs, values, results = values, *ordinary(library, finish, 0, mine)[:2]
+        if not variant:
+            answers += one_mistake(library, start, inputs)
+            answers += one_mistake(library, "operation_wait", [handle, 0, c.addressof(ready)])
+            answers += one_mistake(library, finish, values)
+        status, message = library.call(finish, *values)
+        answers.append((finish, variant, status, message, [library.read(parameter, room) for parameter, room in results] if status == OK else None))
+        assert library.call(finish, *values)[0] == INVALID_STATE, f"{finish} worked twice"
+        library.close(handle)
+    return answers
+
+
+def wait_together(library):
+    """Several threads wait for one operation. Others start, finish and drop their own meanwhile."""
+    def start(name, *values):
+        handle = c.c_void_p()
+        assert library.call(name + "_start", *values, c.byref(handle))[0] == OK
+        return handle
+
+    def wait(handle, timeout):
+        ready = c.c_bool()
+        assert library.call("operation_wait", handle, timeout, c.byref(ready))[0] == OK
+        return ready.value
+
+    problems, taken = [], []
+
+    def work(number):
+        try:
+            for turn in range(50):
+                own = start("count_geese", number * 100 + turn)
+                if turn % 3:
+                    library.close(own.value)
+                    continue
+                count = c.c_int32()
+                while library.call("count_geese_finish", own, c.byref(count))[0] == INVALID_STATE:
+                    assert not opened.is_set() or wait(own, PATIENCE * 1000), "The operation did not end."
+                assert count.value == (number * 100 + turn) * 2, count.value
+                library.close(own.value)
+        except Exception as problem:
+            problems.append(repr(problem))
+
+    def share():
+        try:
+            assert wait(shared, PATIENCE * 1000)
+            count = c.c_int32()
+            status = library.call("count_geese_finish", shared, c.byref(count))[0]
+            assert (status, count.value) in ((OK, 10), (INVALID_STATE, 0)), (status, count.value)
+            taken.append(status)
+        except Exception as problem:
+            problems.append(repr(problem))
+
+    opened = threading.Event()
+    assert library.call("valve_shut")[0] == OK
+    shared = start("count_geese", 5)
+    threads = [threading.Thread(target=share) for _ in range(4)] + [threading.Thread(target=work, args=(number,)) for number in range(4)]
+    for thread in threads:
+        thread.start()
+    assert not wait(shared, 20), "The valve is shut."
+    assert library.call("valve_open")[0] == OK
+    opened.set()
+    finish(threads)
+    assert not problems, problems[0]
+    assert sorted(taken) == [OK] + [INVALID_STATE] * 3, taken
+    library.close(shared.value)
+
+
+def uses(library):
+    """Calls every function with ordinary values, on every kind of object that the library can make."""
+    answers, made, tried = [], {}, set()
+    operations = {name + end for name in library.operations for end in ("_start", "_finish")} | {"operation_wait"}
+    skipped = {"free", "buffer_free", "live_handles"} | WAITING | library.closers | operations
     constructors = [name for name in library.functions if re.search(r"(^|_)new(_|$)", name)]
     others = [name for name in library.functions if name not in constructors and name not in skipped
               and not any(parameter.type == "void*" and parameter.name in name for parameter in library.functions[name])]
     # Lists come from other functions, so theirs are late. Everything after a cancellation would only be cancelled.
     others.sort(key=lambda name: (name == "cancel_trigger", name.startswith("list_")))
-    for name in constructors + others:
+    for name in constructors + sorted(library.operations) + others:
+        if name in library.operations:
+            answers += operation(library, name, made)
+            continue
         parameters = library.functions[name][:-1]
         method = bool(parameters) and library.is_handle(parameters[0])
         for owner in list(made) if method else [None]:
             for variant in range(3):
-                values, results, keep = [], [], []
-                for position, parameter in enumerate(parameters):
-                    previous = values[-1] if values else None
-                    if library.is_result(parameters, position):
-                        room = library.storage(parameter, 0)
-                        results.append((parameter, room))
-                        value = c.addressof(room)
-                    elif parameter.callback:
-                        value = parameter.callback
-                    elif library.is_handle(parameter):
-                        value = made[owner] if position == 0 and method else handle_for(parameter.target)
-                    elif parameter.name.endswith("_len") or parameter.name.endswith("_count") and "*" not in parameter.type and previous:
-                        value = min(variant + 1, 3) if parameter.name.endswith("_count") else 3
-                    elif "* const*" in parameter.type:
-                        value = (c.c_void_p * 3)(*[handle_for(parameter.target)] * 3)
-                    elif parameter.target in library.constants:
-                        known = library.constants[parameter.target]
-                        wanted = [known[(variant + turn) % len(known)] for turn in range(3)]
-                        value = (parameter_type(library, parameter) * 3)(*wanted) if "*" in parameter.type else wanted[0]
-                    elif parameter.type == "const char*":
-                        value = [b"tea", b"ale", b"jam"][variant]
-                    elif parameter.target.endswith("_str"):
-                        value = (Text * 3)(*[Text(c.cast(c.c_char_p(word), c.c_void_p), 3) for word in (b"oak", b"ash", b"oak")])
-                    elif "*" in parameter.type:
-                        room = library.storage(parameter, 0)
-                        value = room
-                    else:
-                        value = parameter.ctype(variant).value
-                    if isinstance(value, c.Array) or isinstance(value, bytes):
-                        keep.append(value)
-                        value = c.cast(value, c.c_void_p).value
-                    values.append(value)
+                values, results, keep = ordinary(library, name, variant, made, made[owner] if method else None)
                 status, message = library.call(name, *values)
                 answers.append((name, owner, variant, status, message,
                                 [library.read(parameter, room, made, name) for parameter, room in results] if status == OK else None))
@@ -462,6 +557,9 @@ def main():
         assert library.live() == 0
         if "gate_hold" in library.functions:
             free_while_used(library)
+            assert library.live() == 0
+        if "valve_shut" in library.functions:
+            wait_together(library)
             assert library.live() == 0
 
     for library in (first, second):

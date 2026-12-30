@@ -13,4 +13,9 @@ internal sealed class NativeExportAttribute(string symbol) : Attribute
     public string Symbol => symbol;
     /// <summary>The full name of a projected method this one is used instead of.</summary>
     public string? Replaces { get; set; }
+    /// <summary>
+    /// For a method that returns a Task. C gets one function that starts it, with _start after the symbol, and one that
+    /// takes the result, with _finish.
+    /// </summary>
+    public bool Async { get; set; }
 }

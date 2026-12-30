@@ -68,6 +68,32 @@ internal static class NativeHandles
 
     public static T? GetOptional<T>(nint handle, string name) where T : class => handle == 0 ? null : Get<T>(handle, name);
 
+    /// <summary>Gets an object that an operation uses after this call. Only a handle that owns it can promise that it stays open.</summary>
+    public static T GetForOperation<T>(nint handle, string name)
+    {
+        lock (Gate)
+        {
+            if (Entries.TryGetValue(handle, out var entry) && entry.Target is T and (IDisposable or IAsyncDisposable))
+            {
+                if (!entry.Owns) throw new InvalidOperationException($"'{name}' belongs to another object, which could dispose it before the operation is done.");
+                if (NativeHooks.ClosedBy(entry.Target) is { } close) throw new InvalidOperationException($"{close} could close '{name}' before the operation is done.");
+            }
+            return Get<T>(handle, name);
+        }
+    }
+
+    public static T? GetOptionalForOperation<T>(nint handle, string name) where T : class => handle == 0 ? null : GetForOperation<T>(handle, name);
+
+    /// <summary>Keeps the objects that this thread has used since the mark, for longer than the call. Each result needs one Drop, on any thread.</summary>
+    public static HandleEntry[] Keep(int mark)
+    {
+        if (t_held is not { } held || held.Count <= mark) return [];
+        // This call still uses them, so none can be disposed meanwhile.
+        var kept = held.Take(held.Count - mark).ToArray();
+        foreach (var entry in kept) Interlocked.Increment(ref entry.References);
+        return kept;
+    }
+
     public static object? Peek(nint handle)
     {
         lock (Gate) return Entries.GetValueOrDefault(handle)?.Target;

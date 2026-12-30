@@ -107,6 +107,10 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         var handles = new Dictionary<ITypeSymbol, string>(SymbolEqualityComparer.Default);
         var structs = new Dictionary<ITypeSymbol, (string, bool)>(SymbolEqualityComparer.Default);
         var general = compilation.GetTypeByMetadataName("Rowles.NativeABI.Runtime.NativeStatus");
+        // Without operations there is no function to wait for one, and no C name is taken for it.
+        bool IsAsync(ISymbol member) => member.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeExportAttribute" && a.NamedArguments.Any(x => x.Key == "Async" && x.Value.Value is true));
+        bool operations = AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false).Any(t => t.GetMembers().Any(IsAsync));
+        bool Unused(ISymbol symbol) => !operations && symbol.ToDisplayString() == "Rowles.NativeABI.Runtime.NativeOperation";
         var projected = new List<(INamedTypeSymbol Type, string Name, ImmutableHashSet<string> Members)>();
         var unnamed = new List<INamedTypeSymbol>();
         // From inside a library, a whole-assembly projection also sees the types and functions that only exist for C.
@@ -147,7 +151,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 var hidden = except.Kind == TypedConstantKind.Array && !except.IsNull ? except.Values.Select(v => (string)v.Value).ToList() : new List<string>();
                 var anchor = (INamedTypeSymbol)a.ConstructorArguments[0].Value;
                 // The support code has types of its own, such as the error, and so can the project.
-                var used = new HashSet<string>(handles.Values.Concat(AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false).SelectMany(t => t.GetAttributes())
+                var used = new HashSet<string>(handles.Values.Concat(AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false).Where(t => !Unused(t)).SelectMany(t => t.GetAttributes())
                     .Where(x => x.AttributeClass?.ToDisplayString() is "Rowles.NativeABI.Attributes.NativeHandleAttribute" or "Rowles.NativeABI.Attributes.NativeStructAttribute")
                     .Select(x => Named(x.ConstructorArguments[0].Value))), StringComparer.Ordinal) { library + "_object", library + "_status" };
                 foreach (var type in AllTypes(anchor.ContainingAssembly.GlobalNamespace).Where(t => !handles.ContainsKey(t)).OrderBy(t => t.ToDisplayString(), StringComparer.Ordinal))
@@ -177,7 +181,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 context.ReportDiagnostic(Diagnostic.Create(BadStatus, statuses[i].At, statuses[i].Type.ToDisplayString(), problem));
         // Later checks would only repeat these mistakes in other words.
         if (context.Diagnostics.Any(d => d.Id == BadStatus.Id)) return;
-        var written = new List<(IMethodSymbol Method, string Symbol)>();
+        var written = new List<(IMethodSymbol Method, string Symbol, bool Async)>();
         var replacements = new Dictionary<string, string>(StringComparer.Ordinal);
         var structTypes = new List<(INamedTypeSymbol Type, string Name)>();
         foreach (var type in AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false))
@@ -193,14 +197,16 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 }
             }
             var h = type.GetAttributes().FirstOrDefault(x => x.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeHandleAttribute");
-            if (h != null && (!frozen || selection.Handle(type) != null)) handles[type] = Named(h.ConstructorArguments[0].Value);
+            if (h != null && !Unused(type) && (!frozen || selection.Handle(type) != null)) handles[type] = Named(h.ConstructorArguments[0].Value);
             foreach (var m in type.GetMembers().OfType<IMethodSymbol>())
             {
                 var e = m.GetAttributes().FirstOrDefault(x => x.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeExportAttribute");
                 if (e == null) continue;
                 var symbol = Named(e.ConstructorArguments[0].Value);
-                if (frozen && !selection.Includes(symbol, m)) continue;
-                written.Add((m, symbol));
+                if (m.Parameters.Any(p => Unused(p.Type))) continue;
+                bool async = IsAsync(m);
+                if (frozen && (async ? !selection.IncludesBoth(symbol + OperationWriter.StartSuffix, symbol + OperationWriter.FinishSuffix, m) : !selection.Includes(symbol, m))) continue;
+                written.Add((m, symbol, async));
                 if (e.NamedArguments.FirstOrDefault(x => x.Key == "Replaces").Value.Value is string old) replacements[symbol] = old;
             }
         }
@@ -239,7 +245,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         }
         foreach (var pair in lockByIdentity.Where(row => row.Key.StartsWith("T:", StringComparison.Ordinal)))
             mapper.PinnedEnums[pair.Key] = pair.Value.Symbol;
-        var taken = new HashSet<string>(lockByIdentity.Values.Select(v => v.Symbol).Concat(written.Select(w => w.Symbol)), StringComparer.Ordinal);
+        var taken = new HashSet<string>(lockByIdentity.Values.Select(v => v.Symbol).Concat(written.SelectMany(w => w.Async ? new[] { w.Symbol + OperationWriter.StartSuffix, w.Symbol + OperationWriter.FinishSuffix } : new[] { w.Symbol })), StringComparer.Ordinal);
 
         mapper.Reserved.UnionWith(taken);
         bool Taken(string name) => taken.Contains(name) || mapper.IsTypeName(name);
@@ -265,7 +271,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                     throw new InvalidDataException("Missing or conflicting runtime binding " + item.Symbol);
             exports.AddRange(metadata);
         }
-        foreach (var (method, symbol) in written.OrderBy(w => w.Symbol, StringComparer.Ordinal))
+        foreach (var (method, symbol, async) in written.OrderBy(w => w.Symbol, StringComparer.Ordinal))
         {
             if (!method.IsStatic || method.IsGenericMethod || method.DeclaredAccessibility == Accessibility.Private)
             {
@@ -273,6 +279,12 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 continue;
             }
             var target = TypeMapper.Cs(method.ContainingType) + ".@" + method.Name;
+            if (async)
+            {
+                var why = replacements.ContainsKey(symbol) ? "Replaces is for functions with one part" : OperationWriter.Build(mapper, method, symbol, target, exports);
+                if (why != null) Fail(symbol, why, Declared(symbol, method));
+                continue;
+            }
             var identity = "X:" + symbol;
             if (replacements.TryGetValue(symbol, out var previous))
             {
@@ -285,6 +297,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 }
             }
             var reason = ExportWriter.Build(mapper, method, null, symbol, identity, target + "({0})", owns: true, "written", exports);
+            if (reason == "async" && OperationWriter.IsTask(method.ReturnType)) reason = "it returns a Task, so set Async = true to start it with one function and finish it with another";
             if (reason != null) Fail(symbol, reason, Declared(symbol, method));
         }
 

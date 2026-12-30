@@ -14,10 +14,10 @@ public sealed class FrozenStyleTests
     public void MovingToTheOtherStyleKeepsTheNativeContract(string set)
     {
         string library = TwinSets.Read(set, "Source"), contract = TwinSets.Read(set, "Contract");
-        string first = Select(TwoStyles.Inside(library, contract)), second = Select(TwoStyles.Outside(library, contract, reference: true));
+        string first = Select(TwoStyles.Inside(library, contract)), second = Select(TwoStyles.Outside(library, contract, reference: false));
 
         var inside = TwoStyles.Inside(library, contract, baseline: first, frozen: true);
-        var outside = TwoStyles.Outside(library, contract, reference: true, baseline: second, frozen: true);
+        var outside = TwoStyles.Outside(library, contract, reference: false, baseline: second, frozen: true);
         Assert.Empty(inside.Errors);
         Assert.Empty(outside.Errors);
         Assert.Equal(first, inside.Lock);
@@ -37,7 +37,7 @@ public sealed class FrozenStyleTests
     public void AFrozenManifestBelongsToOneStyle()
     {
         string library = TwinSets.Read("Errors", "Source"), contract = TwinSets.Read("Errors", "Contract");
-        var outside = TwoStyles.Outside(library, contract, reference: true, baseline: Select(TwoStyles.Inside(library, contract)), frozen: true);
+        var outside = TwoStyles.Outside(library, contract, reference: false, baseline: Select(TwoStyles.Inside(library, contract)), frozen: true);
         Assert.NotEmpty(outside.Errors);
         Assert.All(outside.Errors, error => Assert.StartsWith("NABI", error));
     }
@@ -51,7 +51,7 @@ public sealed class FrozenStyleTests
         const string contract = "using Rowles.NativeABI.Attributes; [assembly: NativeLibrary(\"park\")] [assembly: NativeProjectAssembly(typeof(P.Bed))]";
         StyleOutput Generate(string source, string? baseline = null) => fromInside
             ? TwoStyles.Inside(source, contract, baseline: baseline, frozen: baseline != null)
-            : TwoStyles.Outside(source, contract, reference: true, baseline: baseline, frozen: baseline != null);
+            : TwoStyles.Outside(source, contract, reference: false, baseline: baseline, frozen: baseline != null);
         string manifest = Select(Generate(library));
         var next = Generate(library.Replace("public int Roses", "public int Tulips => 4; public int Roses") + " public class Shed { }", manifest);
         Assert.Empty(next.Errors);

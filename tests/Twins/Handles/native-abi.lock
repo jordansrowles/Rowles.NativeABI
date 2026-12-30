@@ -8,17 +8,19 @@ hnd_cancel_new	X:hnd_cancel_new	int32_t hnd_cancel_new(hnd_cancel** result, hnd_
 hnd_cancel_trigger	X:hnd_cancel_trigger	int32_t hnd_cancel_trigger(hnd_cancel* cancel, hnd_error** error) | cancel=required
 hnd_counts_get_feeders	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Feeders	int32_t hnd_counts_get_feeders(int32_t* result, hnd_error** error)
 hnd_counts_get_gates	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Gates	int32_t hnd_counts_get_gates(int32_t* result, hnd_error** error)
+hnd_counts_get_held	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Held	int32_t hnd_counts_get_held(int32_t* result, hnd_error** error)
 hnd_counts_get_parks	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Parks	int32_t hnd_counts_get_parks(int32_t* result, hnd_error** error)
 hnd_counts_get_sheds	global::Parks.Handles.Counts|M:Parks.Handles.Counts.get_Sheds	int32_t hnd_counts_get_sheds(int32_t* result, hnd_error** error)
-hnd_error_detail	X:hnd_error_detail	int32_t hnd_error_detail(hnd_error* failure, hnd_buffer* result, hnd_error** error) | failure=required, required result
-hnd_error_message	X:hnd_error_message	int32_t hnd_error_message(hnd_error* failure, hnd_buffer* result, hnd_error** error) | failure=required, required result
+hnd_counts_let_go	global::Parks.Handles.Counts|M:Parks.Handles.Counts.LetGo	int32_t hnd_counts_let_go(hnd_error** error)
+hnd_error_detail	X:hnd_error_detail	int32_t hnd_error_detail(hnd_error* failure, hnd_buffer* result, hnd_error** error) | failure=required, required result, result text
+hnd_error_message	X:hnd_error_message	int32_t hnd_error_message(hnd_error* failure, hnd_buffer* result, hnd_error** error) | failure=required, required result, result text
 hnd_error_status	X:hnd_error_status	int32_t hnd_error_status(hnd_error* failure, hnd_status* result, hnd_error** error) | failure=required
 hnd_feeder_get_portions	global::Parks.Handles.Feeder|M:Parks.Handles.Feeder.get_Portions	int32_t hnd_feeder_get_portions(hnd_feeder* self, int32_t* result, hnd_error** error)
 hnd_feeder_new	global::Parks.Handles.Feeder|M:Parks.Handles.Feeder.#ctor	int32_t hnd_feeder_new(hnd_feeder** result, hnd_error** error) | owned
 hnd_feeder_set_portions	global::Parks.Handles.Feeder|M:Parks.Handles.Feeder.set_Portions(System.Int32)	int32_t hnd_feeder_set_portions(hnd_feeder* self, int32_t value, hnd_error** error)
 hnd_free	X:hnd_free	int32_t hnd_free(void* handle, hnd_error** error) | close global::Parks.Handles.Park=hnd_park_close | close global::Parks.Handles.Shed=hnd_shed_close
-hnd_gate_get_label	global::Parks.Handles.Gate|M:Parks.Handles.Gate.get_Label	int32_t hnd_gate_get_label(hnd_gate* self, hnd_buffer* result, hnd_error** error) | required result
-hnd_gate_hold	global::Parks.Handles.Gate|M:Parks.Handles.Gate.Hold(System.Int32)	int32_t hnd_gate_hold(hnd_gate* self, int32_t milliseconds, hnd_buffer* result, hnd_error** error) | required result
+hnd_gate_get_label	global::Parks.Handles.Gate|M:Parks.Handles.Gate.get_Label	int32_t hnd_gate_get_label(hnd_gate* self, hnd_buffer* result, hnd_error** error) | required result, result text
+hnd_gate_hold	global::Parks.Handles.Gate|M:Parks.Handles.Gate.Hold	int32_t hnd_gate_hold(hnd_gate* self, hnd_buffer* result, hnd_error** error) | required result, result text
 hnd_gate_new	global::Parks.Handles.Gate|M:Parks.Handles.Gate.#ctor(System.String)	int32_t hnd_gate_new(const char* label, size_t label_len, hnd_gate** result, hnd_error** error) | owned, label=required
 hnd_list_copy_bool	X:hnd_list_copy_bool	int32_t hnd_list_copy_bool(hnd_list* list, uint8_t* destination, size_t destination_count, size_t* written, hnd_error** error) | list=required, written=Out
 hnd_list_copy_byte	X:hnd_list_copy_byte	int32_t hnd_list_copy_byte(hnd_list* list, uint8_t* destination, size_t destination_count, size_t* written, hnd_error** error) | list=required, written=Out
@@ -36,7 +38,7 @@ hnd_list_copy_ushort	X:hnd_list_copy_ushort	int32_t hnd_list_copy_ushort(hnd_lis
 hnd_list_count	X:hnd_list_count	int32_t hnd_list_count(hnd_list* list, int32_t* result, hnd_error** error) | list=required
 hnd_list_get_bool	X:hnd_list_get_bool	int32_t hnd_list_get_bool(hnd_list* list, int32_t index, bool* result, hnd_error** error) | list=required
 hnd_list_get_byte	X:hnd_list_get_byte	int32_t hnd_list_get_byte(hnd_list* list, int32_t index, uint8_t* result, hnd_error** error) | list=required
-hnd_list_get_char	X:hnd_list_get_char	int32_t hnd_list_get_char(hnd_list* list, int32_t index, uint16_t* result, hnd_error** error) | list=required
+hnd_list_get_char	X:hnd_list_get_char	int32_t hnd_list_get_char(hnd_list* list, int32_t index, uint16_t* result, hnd_error** error) | list=required, result UTF-16 unit
 hnd_list_get_double	X:hnd_list_get_double	int32_t hnd_list_get_double(hnd_list* list, int32_t index, double* result, hnd_error** error) | list=required
 hnd_list_get_float	X:hnd_list_get_float	int32_t hnd_list_get_float(hnd_list* list, int32_t index, float* result, hnd_error** error) | list=required
 hnd_list_get_int	X:hnd_list_get_int	int32_t hnd_list_get_int(hnd_list* list, int32_t index, int32_t* result, hnd_error** error) | list=required
@@ -45,7 +47,7 @@ hnd_list_get_nuint	X:hnd_list_get_nuint	int32_t hnd_list_get_nuint(hnd_list* lis
 hnd_list_get_object	X:hnd_list_get_object	int32_t hnd_list_get_object(hnd_list* list, int32_t index, hnd_object** result, hnd_error** error) | borrowed, list=required, nullable result
 hnd_list_get_sbyte	X:hnd_list_get_sbyte	int32_t hnd_list_get_sbyte(hnd_list* list, int32_t index, int8_t* result, hnd_error** error) | list=required
 hnd_list_get_short	X:hnd_list_get_short	int32_t hnd_list_get_short(hnd_list* list, int32_t index, int16_t* result, hnd_error** error) | list=required
-hnd_list_get_string	X:hnd_list_get_string	int32_t hnd_list_get_string(hnd_list* list, int32_t index, hnd_buffer* result, hnd_error** error) | list=required, nullable result
+hnd_list_get_string	X:hnd_list_get_string	int32_t hnd_list_get_string(hnd_list* list, int32_t index, hnd_buffer* result, hnd_error** error) | list=required, nullable result, result text
 hnd_list_get_uint	X:hnd_list_get_uint	int32_t hnd_list_get_uint(hnd_list* list, int32_t index, uint32_t* result, hnd_error** error) | list=required
 hnd_list_get_ulong	X:hnd_list_get_ulong	int32_t hnd_list_get_ulong(hnd_list* list, int32_t index, uint64_t* result, hnd_error** error) | list=required
 hnd_list_get_ushort	X:hnd_list_get_ushort	int32_t hnd_list_get_ushort(hnd_list* list, int32_t index, uint16_t* result, hnd_error** error) | list=required
@@ -54,7 +56,7 @@ hnd_park_cheapest	global::Parks.Handles.Park|M:Parks.Handles.Park.Cheapest(Parks
 hnd_park_close	X:hnd_park_close	int32_t hnd_park_close(void* park, hnd_error** error)
 hnd_park_get_anything	global::Parks.Handles.Park|M:Parks.Handles.Park.get_Anything	int32_t hnd_park_get_anything(hnd_park* self, hnd_object** result, hnd_error** error) | borrowed, nullable result
 hnd_park_get_main_gate	global::Parks.Handles.Park|M:Parks.Handles.Park.get_MainGate	int32_t hnd_park_get_main_gate(hnd_park* self, hnd_gate** result, hnd_error** error) | borrowed, meaning="valid until the park is closed", required result
-hnd_park_get_name	global::Parks.Handles.Park|M:Parks.Handles.Park.get_Name	int32_t hnd_park_get_name(hnd_park* self, hnd_buffer* result, hnd_error** error) | required result
+hnd_park_get_name	global::Parks.Handles.Park|M:Parks.Handles.Park.get_Name	int32_t hnd_park_get_name(hnd_park* self, hnd_buffer* result, hnd_error** error) | required result, result text
 hnd_park_new	global::Parks.Handles.Park|M:Parks.Handles.Park.#ctor(System.String)	int32_t hnd_park_new(const char* name, size_t name_len, hnd_park** result, hnd_error** error) | owned, name=required
 hnd_park_open_gate	global::Parks.Handles.Park|M:Parks.Handles.Park.OpenGate(System.String)	int32_t hnd_park_open_gate(hnd_park* self, const char* label, size_t label_len, hnd_gate** result, hnd_error** error) | owned, label=required, required result
 hnd_park_sell	global::Parks.Handles.Park|M:Parks.Handles.Park.Sell(System.Int32)	int32_t hnd_park_sell(hnd_park* self, int32_t price, hnd_ticket** result, hnd_error** error) | required result

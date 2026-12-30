@@ -1,19 +1,34 @@
 """Calls every function of two libraries that share a header, in one process, and compares the answers.
 
-Usage: check.py <first library> <second library> <header>
+Usage: check.py <first library> <second library> <header> <lock>
 """
 
 import ctypes as c
+import os
 import re
+import signal
 import sys
 import threading
+import time
 
-OK, INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE, INTERNAL = 0, 1, 2, 12, 99
+if not __debug__:
+    sys.exit("The checks are assertions, so do not run Python with -O.")
+
+OK, INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE, FORKED, INTERNAL = 0, 1, 2, 12, 14, 99
+PATIENCE = 60
+
+# Functions that cannot succeed, and why. Anything else that never succeeds is a gap in these checks.
+ALWAYS_FAIL = {
+    "err_fail": "It throws the exception that it is asked for.",
+}
 SCALARS = {
     "bool": c.c_bool, "size_t": c.c_size_t, "float": c.c_float, "double": c.c_double,
     "int8_t": c.c_int8, "uint8_t": c.c_uint8, "int16_t": c.c_int16, "uint16_t": c.c_uint16,
     "int32_t": c.c_int32, "uint32_t": c.c_uint32, "int64_t": c.c_int64, "uint64_t": c.c_uint64,
 }
+
+# Handles of these types come from a derived type, because nothing returns one of their own.
+DERIVED = {"inh_animal": "inh_dog"}
 
 
 class Text(c.Structure):
@@ -52,6 +67,13 @@ class Library:
         self.sized = set(re.findall(r"^typedef struct (\w+) \{\n +uint32_t struct_size;", text, re.M))
         # The header says which functions release the handle that they are given.
         self.closers = set(re.findall(rf"^/\* (?:[^\n]*, )?closes \w+\b[^\n]*\*/\n[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\(", text, re.M))
+        # The words above a function that say what its C types cannot.
+        self.notes = dict((name, notes) for notes, name in
+                          re.findall(rf"^/\* ([^\n]*) \*/\n[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\(", text, re.M))
+        self.constants = {}
+        for name, value in re.findall(r"^#define \w+ \(\((\w+)\)\((-?\d+)U?LL\)\)", text, re.M):
+            self.constants.setdefault(name, []).append(int(value))
+        self.succeeded = set()
         self.functions = {}
         for name, parameters in re.findall(rf"^[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\((.*)\);$", text, re.M):
             # Commas inside a callback's own parameter list do not separate parameters.
@@ -68,18 +90,22 @@ class Library:
         error = c.c_void_p()
         function = getattr(self.native, f"{self.prefix}_{name}")
         status = function(*values, c.byref(error))
+        if status == OK:
+            self.succeeded.add(name)
         message = None
         if error.value:
             text = Text()
             assert getattr(self.native, self.prefix + "_error_message")(error, c.byref(text), None) == OK
             message = self.take(text)
             assert getattr(self.native, self.prefix + "_free")(error, None) == OK
+            self.succeeded |= {"error_message", "free"}
         assert (status != OK) == bool(message), f"{name} returned {status} with the message {message!r}"
         return status, message
 
     def take(self, text):
         data = c.string_at(text.data, text.len) if text.data else None
         assert getattr(self.native, self.prefix + "_buffer_free")(c.byref(text), None) == OK
+        self.succeeded.add("buffer_free")
         return data
 
     def new(self, name):
@@ -186,10 +212,65 @@ def refusals(library):
     return answers
 
 
+def parameter_type(library, parameter):
+    return library.types[parameter.target]
+
+
+def one_mistake(library, name, values):
+    """Repeats a call that succeeded with one bad argument at a time. Each must be refused, and store nothing."""
+    parameters, answers = library.functions[name][:-1], []
+    notes = library.notes.get(name, "")
+    optional = {re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", word).lower() for word in re.findall(r"(\w+)=optional", notes)}
+    bad_text = c.create_string_buffer(b"\xff\xfe\xfd")
+    stale = library.new("cancel_new")
+    library.close(stale)
+
+    def refused(position, what, value, expected):
+        changed, rooms = list(values), []
+        for index, parameter in enumerate(parameters):
+            if library.is_result(parameters, index):
+                room = library.storage(parameter, 0xEE)
+                rooms.append((parameter, room, bytes(room)))
+                changed[index] = c.addressof(room)
+        changed[position] = value
+        status, message = library.call(name, *changed)
+        assert status == expected, f"{name} returned {status} {message} for {what} {parameters[position].name}, expected {expected}"
+        for index, (parameter, room, before) in enumerate(rooms):
+            assert bytes(room) == before or parameter.name == "reached", f"{name} failed but stored {parameter.name}"
+        answers.append((name, what, parameters[position].name, status, message))
+
+    for position, parameter in enumerate(parameters):
+        if library.is_result(parameters, position):
+            refused(position, "no room for", None, INVALID_ARGUMENT)
+        elif library.is_handle(parameter):
+            if parameter.type == "void*":
+                continue
+            refused(position, "a closed", stale, INVALID_HANDLE)
+            if parameter.name not in optional and not parameter.target.endswith("_cancel"):
+                refused(position, "no", None, INVALID_ARGUMENT)
+        elif parameter.type == "const char*":
+            refused(position, "invalid text in", c.addressof(bad_text), INVALID_ARGUMENT)
+            refused(position, "a missing", None, INVALID_ARGUMENT)
+        elif parameter.target in library.constants and "*" not in parameter.type:
+            known = library.constants[parameter.target]
+            unknown = next(value for value in range(64, 128) if value not in known and not any(value & other for other in known if other > 0))
+            refused(position, "an unknown", unknown, INVALID_ARGUMENT)
+        elif parameter.name.endswith("_count") and values[position]:
+            array = position - 1
+            if values[array] and "const" in parameters[array].type:
+                refused(array, "a missing", None, INVALID_ARGUMENT)
+    return answers
+
+
 def uses(library):
     """Calls every function with ordinary values, on every kind of object that the library can make."""
-    answers, made = [], {}
-    skipped = {"free", "buffer_free", "live_handles"} | library.closers
+    answers, made, tried = [], {}, set()
+
+    def handle_for(target):
+        return made.get(target) or made.get(DERIVED.get(target))
+
+    # The last two wait for each other, in free_while_used.
+    skipped = {"free", "buffer_free", "live_handles", "gate_hold", "counts_let_go"} | library.closers
     constructors = [name for name in library.functions if re.search(r"(^|_)new(_|$)", name)]
     others = [name for name in library.functions if name not in constructors and name not in skipped
               and not any(parameter.type == "void*" and parameter.name in name for parameter in library.functions[name])]
@@ -210,11 +291,15 @@ def uses(library):
                     elif parameter.callback:
                         value = parameter.callback
                     elif library.is_handle(parameter):
-                        value = made[owner] if position == 0 and method else made.get(parameter.target)
+                        value = made[owner] if position == 0 and method else handle_for(parameter.target)
                     elif parameter.name.endswith("_len") or parameter.name.endswith("_count") and "*" not in parameter.type and previous:
                         value = min(variant + 1, 3) if parameter.name.endswith("_count") else 3
                     elif "* const*" in parameter.type:
-                        value = (c.c_void_p * 3)(*[made.get(parameter.target)] * 3)
+                        value = (c.c_void_p * 3)(*[handle_for(parameter.target)] * 3)
+                    elif parameter.target in library.constants:
+                        known = library.constants[parameter.target]
+                        wanted = [known[(variant + turn) % len(known)] for turn in range(3)]
+                        value = (parameter_type(library, parameter) * 3)(*wanted) if "*" in parameter.type else wanted[0]
                     elif parameter.type == "const char*":
                         value = [b"tea", b"ale", b"jam"][variant]
                     elif parameter.target.endswith("_str"):
@@ -231,6 +316,16 @@ def uses(library):
                 status, message = library.call(name, *values)
                 answers.append((name, owner, variant, status, message,
                                 [library.read(parameter, room, made, name) for parameter, room in results] if status == OK else None))
+                if status == OK and name not in tried:
+                    tried.add(name)
+                    answers += one_mistake(library, name, values)
+    if "shed_set_rakes" in library.functions:
+        shed = made.pop(library.prefix + "_shed")
+        assert library.call("shed_set_rakes", shed, 1)[0] == OK
+        assert library.call("shed_close", shed)[0] == INVALID_STATE, "The shed closed with a rake in it."
+        assert library.call("shed_set_rakes", shed, 0)[0] == OK
+        library.close(shed)
+        assert library.call("shed_close", shed)[0] == INVALID_HANDLE
     for handle in made.values():
         library.close(handle)
     return answers
@@ -251,8 +346,8 @@ def busy(library, problems):
                 assert library.call("cancel_trigger", shared[turn % 50])[0] in (OK, INVALID_HANDLE)
                 if turn % 8 == number:
                     assert library.call("free", shared[turn % 50])[0] in (OK, INVALID_HANDLE)
-        except AssertionError as problem:
-            problems.append(str(problem) or "A shared handle gave the wrong status.")
+        except Exception as problem:  # A thread that ends early must fail the whole check.
+            problems.append(repr(problem))
 
     threads = [threading.Thread(target=work, args=(number,)) for number in range(8)]
     return threads, shared
@@ -265,22 +360,56 @@ def free_while_used(library):
 
     def hold():
         text = Text()
-        status, message = library.call("gate_hold", gate, 500, c.byref(text))
+        status, message = library.call("gate_hold", gate, c.byref(text))
         answer.append((status, message, library.take(text)))
 
     thread = threading.Thread(target=hold)
     thread.start()
-    thread.join(0.2)
+    held, end = c.c_int32(), time.monotonic() + PATIENCE
+    while not held.value and time.monotonic() < end:
+        assert library.call("counts_get_held", c.byref(held))[0] == OK
+        time.sleep(0.001)
+    assert held.value == 1, "The call did not start."
     library.close(gate.value)
     assert library.call("counts_get_gates", c.byref(gates))[0] == OK and gates.value == 1, "The gate closed during the call."
     assert library.call("gate_get_label", gate, c.byref(Text()))[0] == INVALID_HANDLE
-    thread.join()
+    assert not answer, "The call ended before it was let go."
+    assert library.call("counts_let_go")[0] == OK
+    finish([thread])
     assert answer == [(OK, None, b"side")], answer
     assert library.call("counts_get_gates", c.byref(gates))[0] == OK and gates.value == 0, "The gate stayed open."
 
 
+def finish(threads):
+    end = time.monotonic() + PATIENCE
+    for thread in threads:
+        thread.join(max(0, end - time.monotonic()))
+        assert not thread.is_alive(), "A thread did not finish."
+
+
+def fork(library):
+    """A fork copies the memory of .NET but not its threads, so the library must refuse to run in the child."""
+    child = os.fork()
+    if child == 0:
+        signal.alarm(PATIENCE)
+        count = c.c_int32(-1)
+        status = getattr(library.native, library.prefix + "_live_handles")(c.byref(count), None)
+        os._exit(0 if status == FORKED and count.value == -1 else 1)
+    assert os.waitpid(child, 0)[1] == 0, "The library ran in a forked process."
+
+
 def main():
     first, second = (Library(path, sys.argv[3]) for path in sys.argv[1:3])
+
+    # A declaration that these checks cannot read would otherwise be left out without a word.
+    with open(sys.argv[4], encoding="utf-8") as file:
+        locked = {row.split("\t")[0] for row in file if row.count("\t") == 2 and row.split("\t")[2].startswith("int32_t ")}
+    read = {f"{first.prefix}_{name}" for name in first.functions}
+    assert locked and read == locked, f"The header and the lock differ: {sorted(read ^ locked)}"
+
+    if sys.platform == "linux":
+        first.live()
+        fork(first)
 
     # Each library has handles of its own.
     handle = first.new("cancel_new")
@@ -302,8 +431,7 @@ def main():
     threads = [thread for _, group, _ in work for thread in group]
     for thread in threads:
         thread.start()
-    for thread in threads:
-        thread.join()
+    finish(threads)
     assert not problems, problems[0]
     for library, _, shared in work:
         for handle in shared:
@@ -313,9 +441,11 @@ def main():
             free_while_used(library)
             assert library.live() == 0
 
-    used = {answer[0] for answer in answers[0] if answer[3] == OK}
+    for library in (first, second):
+        never = {f"{library.prefix}_{name}" for name in library.functions.keys() - library.succeeded}
+        intended = {name for name in ALWAYS_FAIL if name.startswith(library.prefix + "_")}
+        assert never == intended, f"These never succeeded, or do now: {sorted(never ^ intended)}"
     print(f"{len(first.functions)} functions, {calls} calls")
-    print("Only failed:", *sorted(answer for answer in {answer[0] for answer in answers[0]} - used))
 
 
 main()

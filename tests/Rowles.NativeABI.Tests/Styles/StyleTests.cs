@@ -33,7 +33,8 @@ public sealed class StyleTests
         {
             var (library, contract) = RandomApi.Create(seed);
             var inside = TwoStyles.Inside(library, contract);
-            Assert.DoesNotContain(inside.Errors, error => error.StartsWith("CS", StringComparison.Ordinal));
+            string[] broken = [.. inside.Errors.Where(error => error.StartsWith("CS", StringComparison.Ordinal))];
+            Assert.True(broken.Length == 0, $"Seed {seed}\n{string.Join("\n", broken)}");
             inside.AssertSame(TwoStyles.Outside(library, contract, reference: seed % 2 == 0), "Seed " + seed);
             if (inside.Errors.Length == 0) Interlocked.Increment(ref generated);
         });

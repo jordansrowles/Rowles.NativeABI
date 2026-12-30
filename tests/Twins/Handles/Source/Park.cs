@@ -3,11 +3,15 @@ namespace Parks.Handles;
 /// <summary>Counts what is open, to show when things are really disposed.</summary>
 public static class Counts
 {
-    internal static int s_parks, s_gates, s_feeders, s_sheds;
+    internal static int s_parks, s_gates, s_feeders, s_sheds, s_held;
+    internal static readonly ManualResetEventSlim s_letGo = new();
 
     public static int Parks => Volatile.Read(ref s_parks);
     public static int Gates => Volatile.Read(ref s_gates);
     public static int Feeders => Volatile.Read(ref s_feeders);
+    /// <summary>Gets how many calls have held a gate.</summary>
+    public static int Held => Volatile.Read(ref s_held);
+    public static void LetGo() => s_letGo.Set();
     public static int Sheds => Volatile.Read(ref s_sheds);
 }
 
@@ -69,10 +73,11 @@ public sealed class Gate : IDisposable
         }
     }
 
-    /// <summary>Takes some time, to test freeing a gate that is in use.</summary>
-    public string Hold(int milliseconds)
+    /// <summary>Waits for <see cref="Counts.LetGo"/>, to test freeing a gate that is in use.</summary>
+    public string Hold()
     {
-        Thread.Sleep(milliseconds);
+        Interlocked.Increment(ref Counts.s_held);
+        if (!Counts.s_letGo.Wait(TimeSpan.FromMinutes(1))) throw new TimeoutException("Nobody let go of the gate.");
         return Label;
     }
 

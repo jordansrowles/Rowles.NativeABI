@@ -15,7 +15,7 @@ public sealed class NativeStyleTests
         string header = Path.Combine(Path.GetDirectoryName(libraries[0])!, set + ".Inside.h");
         Assert.Equal(await Read(header), await Read(Path.Combine(Path.GetDirectoryName(libraries[1])!, set + ".Outside.h")));
 
-        await NativeBuild.Run(NativeBuild.Output, NativeBuild.Python, Path.Combine(TwinSets.Root, "check.py"), libraries[0], libraries[1], header);
+        await NativeBuild.Run(NativeBuild.Output, NativeBuild.Python, Path.Combine(TwinSets.Root, "check.py"), libraries[0], libraries[1], header, contract);
 
         string prefix = (await Read(contract)).Split('_')[0];
         File.Copy(header, Path.Combine(Path.GetDirectoryName(header)!, prefix + ".h"));

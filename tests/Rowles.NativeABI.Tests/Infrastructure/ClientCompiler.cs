@@ -5,6 +5,9 @@ namespace Rowles.NativeABI.Tests.Infrastructure;
 /// <summary>Checks headers with the C and C++ compilers of this machine, without building anything.</summary>
 internal static class ClientCompiler
 {
+    /// <summary>Whether this is a Linux machine that also has Clang. On macOS it is the only compiler.</summary>
+    private static readonly bool s_clang = OperatingSystem.IsLinux() && (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':').Any(folder => File.Exists(Path.Combine(folder, "clang++")));
+
     /// <summary>Fails if any header gives an error or a warning in any version of C and C++ that programs use.</summary>
     /// <remarks>Each header is included alone, so it must not need another one.</remarks>
     public static void Check(params string[] headers)
@@ -24,7 +27,9 @@ internal static class ClientCompiler
             bool cpp = version.Contains("++", StringComparison.Ordinal);
             string[] files = [.. Enumerable.Range(0, headers.Length).Select(i => $"check{i}{(cpp ? ".cpp" : ".c")}")];
             if (OperatingSystem.IsWindows()) Run(folder.Path, "cl", ["/nologo", "/std:" + version, "/W4", "/WX", "/Zs", .. files]);
-            else Run(folder.Path, cpp ? "c++" : "cc", ["-std=" + version, "-Wall", "-Wextra", "-pedantic-errors", "-Werror", "-fsyntax-only", .. files]);
+            else
+                foreach (string compiler in s_clang ? new[] { cpp ? "c++" : "cc", cpp ? "clang++" : "clang" } : [cpp ? "c++" : "cc"])
+                    Run(folder.Path, compiler, ["-std=" + version, "-Wall", "-Wextra", "-pedantic-errors", "-Werror", "-fsyntax-only", .. files]);
         });
     }
 

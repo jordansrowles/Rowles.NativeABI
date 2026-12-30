@@ -10,12 +10,16 @@ import signal
 import sys
 import threading
 import time
+import warnings
 
 if not __debug__:
     sys.exit("The checks are assertions, so do not run Python with -O.")
 
 OK, INVALID_ARGUMENT, INVALID_HANDLE, INVALID_STATE, FORKED, INTERNAL = 0, 1, 2, 12, 14, 99
 PATIENCE = 60
+
+# One waits for the other, in free_while_used.
+WAITING = {"gate_hold", "counts_let_go"}
 
 # Functions that cannot succeed, and why. Anything else that never succeeds is a gap in these checks.
 ALWAYS_FAIL = {
@@ -53,7 +57,7 @@ class Parameter:
 
 
 class Library:
-    def __init__(self, path, header):
+    def __init__(self, path, header, lock):
         with open(header, encoding="utf-8") as file:
             text = file.read()
         self.prefix = re.search(r"^typedef struct (\w+)_error \1_error;", text, re.M)[1]
@@ -71,8 +75,9 @@ class Library:
         self.notes = dict((name, notes) for notes, name in
                           re.findall(rf"^/\* ([^\n]*) \*/\n[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\(", text, re.M))
         self.constants = {}
-        for name, value in re.findall(r"^#define \w+ \(\((\w+)\)\((-?\d+)U?LL\)\)", text, re.M):
-            self.constants.setdefault(name, []).append(int(value))
+        for name, value in re.findall(r"^#define \w+ \(\((\w+)\)\((-?\d+U?LL|INT64_MIN)\)\)", text, re.M):
+            self.constants.setdefault(name, []).append(-2**63 if value == "INT64_MIN" else int(value.rstrip("UL")))
+        self.flags = {row[0] for row in lock if row[2].startswith("flags ")}
         self.succeeded = set()
         self.functions = {}
         for name, parameters in re.findall(rf"^[A-Z_0-9]+_API int32_t {self.prefix}_(\w+)\((.*)\);$", text, re.M):
@@ -97,8 +102,15 @@ class Library:
             text = Text()
             assert getattr(self.native, self.prefix + "_error_message")(error, c.byref(text), None) == OK
             message = self.take(text)
+            kept = c.c_int32()
+            assert getattr(self.native, self.prefix + "_error_status")(error, c.byref(kept), None) == OK
+            assert kept.value == status, f"{name} returned {status}, and its error says {kept.value}"
+            if "error_detail" not in self.succeeded:
+                assert getattr(self.native, self.prefix + "_error_detail")(error, c.byref(text), None) == OK
+                detail = self.take(text)
+                assert message in detail and re.search(rb"\nC API [0-9a-f]{64}, library version [^\n]+$", detail), detail
             assert getattr(self.native, self.prefix + "_free")(error, None) == OK
-            self.succeeded |= {"error_message", "free"}
+            self.succeeded |= {"error_message", "error_status", "error_detail", "free"}
         assert (status != OK) == bool(message), f"{name} returned {status} with the message {message!r}"
         return status, message
 
@@ -200,6 +212,8 @@ def refusals(library):
     library.close(stale)
     for name, parameters in library.functions.items():
         inputs = parameters[:-1]
+        if name in WAITING and not inputs:
+            continue
         method = bool(inputs) and inputs[0].name == "self"
         needs_result = any(library.is_result(inputs, position) for position in range(len(inputs)))
         answers.append((name, "nothing", refuse(library, name, None, False, {INVALID_ARGUMENT} if method or needs_result else anything)))
@@ -252,9 +266,15 @@ def one_mistake(library, name, values):
             refused(position, "invalid text in", c.addressof(bad_text), INVALID_ARGUMENT)
             refused(position, "a missing", None, INVALID_ARGUMENT)
         elif parameter.target in library.constants and "*" not in parameter.type:
-            known = library.constants[parameter.target]
-            unknown = next(value for value in range(64, 128) if value not in known and not any(value & other for other in known if other > 0))
-            refused(position, "an unknown", unknown, INVALID_ARGUMENT)
+            known, unknown = library.constants[parameter.target], None
+            if parameter.target not in library.flags:
+                unknown = next(value for value in range(1, 128) if value not in known)
+            else:
+                # Constants can be combined, so only a bit that none of them has is unknown.
+                width = c.sizeof(library.types[parameter.target]) * 8 - 1
+                unknown = next((1 << bit for bit in range(width) if not any(value >> bit & 1 for value in known)), None)
+            if unknown is not None:
+                refused(position, "an unknown", unknown, INVALID_ARGUMENT)
         elif parameter.name.endswith("_count") and values[position]:
             array = position - 1
             if values[array] and "const" in parameters[array].type:
@@ -269,8 +289,7 @@ def uses(library):
     def handle_for(target):
         return made.get(target) or made.get(DERIVED.get(target))
 
-    # The last two wait for each other, in free_while_used.
-    skipped = {"free", "buffer_free", "live_handles", "gate_hold", "counts_let_go"} | library.closers
+    skipped = {"free", "buffer_free", "live_handles"} | WAITING | library.closers
     constructors = [name for name in library.functions if re.search(r"(^|_)new(_|$)", name)]
     others = [name for name in library.functions if name not in constructors and name not in skipped
               and not any(parameter.type == "void*" and parameter.name in name for parameter in library.functions[name])]
@@ -389,7 +408,10 @@ def finish(threads):
 
 def fork(library):
     """A fork copies the memory of .NET but not its threads, so the library must refuse to run in the child."""
-    child = os.fork()
+    with warnings.catch_warnings():
+        # Python warns about threads. The child only makes one call and ends.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        child = os.fork()
     if child == 0:
         signal.alarm(PATIENCE)
         count = c.c_int32(-1)
@@ -399,11 +421,12 @@ def fork(library):
 
 
 def main():
-    first, second = (Library(path, sys.argv[3]) for path in sys.argv[1:3])
+    with open(sys.argv[4], encoding="utf-8") as file:
+        lock = [row.split("\t") for row in file if row.count("\t") == 2]
+    first, second = (Library(path, sys.argv[3], lock) for path in sys.argv[1:3])
 
     # A declaration that these checks cannot read would otherwise be left out without a word.
-    with open(sys.argv[4], encoding="utf-8") as file:
-        locked = {row.split("\t")[0] for row in file if row.count("\t") == 2 and row.split("\t")[2].startswith("int32_t ")}
+    locked = {row[0] for row in lock if row[2].startswith("int32_t ")}
     read = {f"{first.prefix}_{name}" for name in first.functions}
     assert locked and read == locked, f"The header and the lock differ: {sorted(read ^ locked)}"
 
@@ -442,6 +465,9 @@ def main():
             assert library.live() == 0
 
     for library in (first, second):
+        # Every library has the list functions, but not every library returns a list.
+        if not any(parameter.type.endswith("_list**") for parameters in library.functions.values() for parameter in parameters):
+            library.succeeded |= {name for name in library.functions if name.startswith("list_")}
         never = {f"{library.prefix}_{name}" for name in library.functions.keys() - library.succeeded}
         intended = {name for name in ALWAYS_FAIL if name.startswith(library.prefix + "_")}
         assert never == intended, f"These never succeeded, or do now: {sorted(never ^ intended)}"

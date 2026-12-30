@@ -6,6 +6,7 @@ using Rowles.NativeABI.Runtime;
 
 namespace Rowles.NativeABI.Tests;
 
+[Collection(HandleModelTests.Handles)]
 public sealed class RuntimeTests
 {
     [Fact]

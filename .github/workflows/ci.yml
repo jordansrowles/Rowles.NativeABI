@@ -37,14 +37,24 @@ jobs:
       - name: Build
         run: dotnet build tests/Rowles.NativeABI.Tests -c Release -f ${{ matrix.framework }}
       - name: Library tests
-        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll
+        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll --minimum-expected-tests 210
       - name: Native tests
-        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll --explicit only
+        run: dotnet artifacts/bin/Rowles.NativeABI.Tests/release_${{ matrix.framework }}/Rowles.NativeABI.Tests.dll --explicit only --minimum-expected-tests 10
+      - name: Record what was tested
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts/native
+          { git rev-parse HEAD; dotnet --info; python3 --version || python --version; cc --version || true; } > artifacts/native/environment.txt 2>&1
+          find artifacts/native -path '*/feed/*.nupkg' -exec sha256sum {} + > artifacts/native/packages.txt
       - name: Keep the logs
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.os }}-${{ matrix.framework }}
           path: |
             artifacts/native/*/commands.log
             artifacts/native/**/*.calls.log
+            artifacts/native/environment.txt
+            artifacts/native/packages.txt
+            artifacts/native/*/feed/*.nupkg

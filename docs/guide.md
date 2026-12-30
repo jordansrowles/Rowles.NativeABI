@@ -5,6 +5,7 @@ Start with a small library, then read the parts you need. The examples use the p
 - [Start here](#start-here)
 - [Choose what to export](#choose-what-to-export)
 - [Inside or outside the library](#inside-or-outside-the-library)
+- [Get the header](#get-the-header)
 - [Call it from C](#call-it-from-c)
 - [Handles and ownership](#handles-and-ownership)
 - [How values cross](#how-values-cross)
@@ -53,12 +54,11 @@ public static class Feeding
 }
 ```
 
-Build it, write the header, accept the API and publish. On Linux x64:
+Build it, accept the API and publish. On Linux x64:
 
 ```sh
 dotnet tool install --global Rowles.NativeABI.Tool
 dotnet build -c Release
-nativeabi header bin/Release/net10.0/Park.dll park.h
 nativeabi accept bin/Release/net10.0/Park.dll native-abi.lock
 dotnet publish -c Release -r linux-x64 -o out
 ```
@@ -66,7 +66,7 @@ dotnet publish -c Release -r linux-x64 -o out
 And call it from C:
 
 ```c
-#include "park.h"
+#include "Park.h"
 #include <stdio.h>
 
 int main(void) {
@@ -78,7 +78,7 @@ int main(void) {
 ```
 
 ```sh
-cc -I. main.c -Lout -l:Park.so '-Wl,-rpath,$ORIGIN/out' -o main && ./main
+cc -Iout main.c -Lout -l:Park.so '-Wl,-rpath,$ORIGIN/out' -o main && ./main
 ```
 
 With .NET 11 the library is called `libPark.so`, so use `-lPark` instead of `-l:Park.so`.
@@ -135,6 +135,31 @@ selected again, because the functions now live in another assembly.
 
 Always publish the project that has the attributes. Native AOT does not export the functions of a project or package
 that is only referenced.
+
+## Get the header
+
+Publishing writes the header beside the library, named after the assembly, such as `Park.h`. You can change that in the
+project:
+
+```xml
+<NativeABIHeaderPath>include/park.h</NativeABIHeaderPath>   <!-- Somewhere else, from the project's folder -->
+<NativeABIWriteHeader>false</NativeABIWriteHeader>          <!-- Or not at all -->
+```
+
+The tool writes the same header from any build, so you do not have to publish first:
+
+```sh
+nativeabi header bin/Release/net10.0/Park.dll park.h
+```
+
+| | Publishing | `nativeabi header` |
+| --- | --- | --- |
+| Needs the tool | No | Yes |
+| When | Every publish | When you run it, after any build |
+| Loads your library | No | Yes, to check that .NET lays out its structs as the header says |
+
+`nativeabi verify` makes the same struct check, so [run it before a release](#check-a-release) if publishing writes your
+header.
 
 ## Call it from C
 
@@ -309,13 +334,12 @@ stays the same if only the .NET side changes.
 
 ```sh
 dotnet publish -c Release -r linux-x64 -p:NativeABIRequireLock=true
-nativeabi header "$dll" park.h
-nativeabi verify "$dll" "$library" park.h native-abi.lock
+nativeabi verify "$dll" "$library" Park.h native-abi.lock
 nativeabi review "$dll" candidate.tsv reviewed.tsv --strict
 ```
 
 `NativeABIRequireLock` fails the build if the lock file is missing or has changes that are not committed. `verify`
-checks that the library exports exactly what the header says. It uses `nm`, or `dumpbin` on Windows. Use the managed
+checks that the library exports exactly what the header says, and that the structs match it. It uses `nm`, or `dumpbin` on Windows. Use the managed
 DLL from the same publish. `report`, `verify`, `review` and `diff` can write `--json`.
 
 You can also pin a frozen release with `NativeABIExpectedVersion`, `NativeABIExpectedHash` and

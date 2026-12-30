@@ -34,9 +34,5 @@
   <ItemGroup Condition="'$(TwinKind)' != 'Library' And '$(UseNativePackage)' == 'true'">
     <PackageReference Include="Rowles.NativeABI" PrivateAssets="all" />
   </ItemGroup>
-  <ItemGroup Condition="'$(TwinKind)' != 'Library' And '$(UseNativePackage)' != 'true'">
-    <Compile Include="$(MSBuildThisFileDirectory)../../src/Rowles.NativeABI/Attributes/*.cs" LinkBase="NativeABI" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/Rowles.NativeABI.Generator/Rowles.NativeABI.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-  </ItemGroup>
-  <Import Project="$(MSBuildThisFileDirectory)../../src/Rowles.NativeABI/Rowles.NativeABI.targets" Condition="'$(TwinKind)' != 'Library' And '$(UseNativePackage)' != 'true'" />
+  <Import Project="$(MSBuildThisFileDirectory)../../src/Rowles.NativeABI/FromSource.targets" Condition="'$(TwinKind)' != 'Library' And '$(UseNativePackage)' != 'true'" />
 </Project>

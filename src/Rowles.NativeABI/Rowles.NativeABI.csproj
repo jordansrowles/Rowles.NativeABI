@@ -11,7 +11,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Rowles.NativeABI.Generator/Rowles.NativeABI.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Rowles.NativeABI.Tasks/Rowles.NativeABI.Tasks.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="$(ArtifactsPath)/bin/Rowles.NativeABI.Generator/$(Configuration.ToLowerInvariant())/Rowles.NativeABI.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+    <None Include="$(ArtifactsPath)/bin/Rowles.NativeABI.Tasks/$(Configuration.ToLowerInvariant())/Rowles.NativeABI.Tasks.dll" Pack="true" PackagePath="build" />
     <None Include="Attributes/*.cs;Runtime/*.cs" Pack="true" PackagePath="build/Runtime" />
     <None Include="Rowles.NativeABI.targets" Pack="true" PackagePath="build" />
   </ItemGroup>

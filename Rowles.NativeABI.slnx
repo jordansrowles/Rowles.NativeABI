@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="src/Rowles.NativeABI/Rowles.NativeABI.csproj" />
   <Project Path="src/Rowles.NativeABI.Generator/Rowles.NativeABI.Generator.csproj" />
+  <Project Path="src/Rowles.NativeABI.Tasks/Rowles.NativeABI.Tasks.csproj" />
   <Project Path="src/Rowles.NativeABI.Tool/Rowles.NativeABI.Tool.csproj" />
   <Project Path="examples/LineIndex/LineIndex.csproj" />
   <Project Path="tests/Rowles.NativeABI.Tests/Rowles.NativeABI.Tests.csproj" />

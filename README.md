@@ -2,7 +2,7 @@
 
 Rowles.NativeABI grew out of [LeanCorpus](https://github.com/jordansrowles/LeanCorpus). It lets you call .NET code from C or C++ without writing a wrapper for every method.
 
-You pick the types and methods you want to expose with C# attributes. A source generator writes the C entry points, Native AOT builds the shared library, and a small command-line tool generates the matching header.
+You pick the types and methods you want to expose with C# attributes. A source generator writes the C entry points, and Native AOT builds the shared library with a matching header beside it. There's also a small command-line tool for checking changes and releases.
 
 ## In the library itself
 

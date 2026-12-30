@@ -114,7 +114,11 @@ internal sealed class NativeBuild
     {
         string directory = Path.Combine(Output, name ?? Path.GetFileNameWithoutExtension(project));
         await Dotnet("publish", project, [.. options, "-o", directory]);
-        await Tool("header", Managed(project, assembly), Path.Combine(directory, assembly + ".h"));
+        // Publishing writes the header. The tool can write it too, and both must be the same.
+        string header = Path.Combine(Output, "tool-" + Path.GetFileName(directory) + ".h");
+        await Tool("header", Managed(project, assembly), header);
+        Assert.Equal(await File.ReadAllTextAsync(header, TestContext.Current.CancellationToken),
+            await File.ReadAllTextAsync(Path.Combine(directory, assembly + ".h"), TestContext.Current.CancellationToken));
         return Library(directory, assembly);
     }
 

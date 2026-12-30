@@ -1,0 +1,12 @@
+<Project>
+  <!-- Does what the package does, for projects in this repository that build against its source. -->
+  <PropertyGroup>
+    <NativeABITasksPath>$(ArtifactsPath)/bin/Rowles.NativeABI.Tasks/$(Configuration.ToLowerInvariant())/Rowles.NativeABI.Tasks.dll</NativeABITasksPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Attributes/*.cs" LinkBase="NativeABI" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Rowles.NativeABI.Generator/Rowles.NativeABI.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Rowles.NativeABI.Tasks/Rowles.NativeABI.Tasks.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Import Project="Rowles.NativeABI.targets" />
+</Project>

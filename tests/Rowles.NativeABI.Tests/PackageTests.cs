@@ -28,10 +28,16 @@ public sealed class PackageTests
         await NativeBuild.Run(folder.Path, "dotnet", "build", "-c", "Release", packages);
         await NativeBuild.Tool("accept", managed, Local("native-abi.lock"));
         await NativeBuild.Run(folder.Path, "dotnet", "publish", "-c", "Release", "-r", NativeBuild.Rid, "-o", "out", packages);
-        await NativeBuild.Tool("header", managed, Local("out/park.h"));
-        Assert.Contains("/** How long it takes to feed the ducks, in seconds. */", await File.ReadAllTextAsync(Local("out/park.h"), cancel));
+        Assert.Contains("/** How long it takes to feed the ducks, in seconds. */", await File.ReadAllTextAsync(Local("out/Park.h"), cancel));
 
         string program = await NativeBuild.Compile(NativeBuild.Library(Local("out"), "Park"), Local("main.c"), cpp: false);
         Assert.Equal("180 seconds", (await NativeBuild.Run(folder.Path, program)).Trim());
+
+        // The header can go somewhere else, or nowhere.
+        await NativeBuild.Run(folder.Path, "dotnet", "publish", "-c", "Release", "-r", NativeBuild.Rid, "-o", "moved", packages, "-p:NativeABIHeaderPath=include/park.h");
+        Assert.Equal(await File.ReadAllTextAsync(Local("out/Park.h"), cancel), await File.ReadAllTextAsync(Local("include/park.h"), cancel));
+        Assert.Empty(Directory.GetFiles(Local("moved"), "*.h"));
+        await NativeBuild.Run(folder.Path, "dotnet", "publish", "-c", "Release", "-r", NativeBuild.Rid, "-o", "without", packages, "-p:NativeABIWriteHeader=false");
+        Assert.Empty(Directory.GetFiles(Local("without"), "*.h"));
     }
 }

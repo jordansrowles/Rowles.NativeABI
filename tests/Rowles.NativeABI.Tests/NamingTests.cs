@@ -57,6 +57,29 @@ public sealed class NamingTests
             Assert.Contains($"To_{row[0]}(global::{row[1][2..]} value)", library.Source);
     }
 
+    /// <summary>Every C API has an error, a buffer and so on. A library can use those words too.</summary>
+    [Fact]
+    public void TypesOfALibraryDoNotTakeTheNamesThatEveryApiHas()
+    {
+        var library = Generate("""
+            [assembly: NativeProjectAssembly(typeof(Parks.Error))]
+            [NativeHandle("test_gate")] internal sealed class NativeGate { }
+            namespace Parks {
+                public class Error { public int Status => 1; }
+                public class Buffer { }
+                public class Cancel { }
+                public class List { public int Count => 1; }
+                public class Object { }
+                public class Status { }
+                public class Gate { }
+            }
+            """);
+        foreach (string name in new[] { "error", "buffer", "cancel", "list", "object", "status", "gate" })
+            Assert.Contains($"typedef struct test_parks_{name} test_parks_{name};", library.Header);
+        Assert.Contains("test_parks_error_get_status(", library.Header);
+        ClientCompiler.Check(library.Header);
+    }
+
     /// <summary>A new enum that comes first must not take the name of one that programs already use.</summary>
     [Fact]
     public void LockedEnumsKeepTheirNames()

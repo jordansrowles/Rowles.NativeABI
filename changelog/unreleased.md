@@ -40,3 +40,5 @@
 - A method that is left out no longer adds the types of its parameters to the header. `report` lists every member that is left out, including name clashes.
 - Parameters, results and fields can have any C# name. Names such as `sizeT` or `concept` no longer break the header in C or C++20, and a method whose parameters would share a C name is exported instead of left out.
 - A mistake in `NativeStatusMap` is explained where it is, and no longer comes with errors about missing partial methods. Exceptions can share a status.
+- A library with a public class called `Error`, `Buffer`, `List` or another name that every C API has can be exported with `NativeProjectAssembly`. The class gets a longer C name. Before, the build failed.
+- A publish that is interrupted no longer leaves half a header, and on Windows it warns if it cannot find the import library.

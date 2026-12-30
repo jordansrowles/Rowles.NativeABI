@@ -30,7 +30,7 @@ internal static class GeneratedCode
     {
         var driver = Driver(baseline, frozen).RunGeneratorsAndUpdateCompilation(Compile(source), out var compilation, out var diagnostics);
         var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error || d.Id == "CS8785").ToArray();
-        if (expected == null) Assert.Empty(errors);
+        if (expected == null) Assert.True(errors.Length == 0, string.Join("\n", (object[])errors));
         else Assert.Contains(errors, d => d.Id == expected);
         // A mistake must not also give errors about the support code, which hide the one that explains it.
         Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));

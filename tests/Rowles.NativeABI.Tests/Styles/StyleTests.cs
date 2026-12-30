@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using Rowles.NativeABI.Tests.Infrastructure;
+
 namespace Rowles.NativeABI.Tests.Styles;
 
 /// <summary>A library must get the same C API whether the attributes are inside it or in a separate project.</summary>
@@ -28,7 +31,7 @@ public sealed class StyleTests
     public void RandomApisAreTheSameInBothStyles(int batch)
     {
         const int size = 40;
-        int generated = 0;
+        var headers = new ConcurrentBag<string>();
         Parallel.For(batch * size, (batch + 1) * size, seed =>
         {
             var (library, contract) = RandomApi.Create(seed);
@@ -36,9 +39,14 @@ public sealed class StyleTests
             string[] broken = [.. inside.Errors.Where(error => error.StartsWith("CS", StringComparison.Ordinal))];
             Assert.True(broken.Length == 0, $"Seed {seed}\n{string.Join("\n", broken)}");
             inside.AssertSame(TwoStyles.Outside(library, contract, reference: seed % 2 == 0), "Seed " + seed);
-            if (inside.Errors.Length == 0) Interlocked.Increment(ref generated);
+            // The only mistake that a random library can make is to leave open who owns an object.
+            bool decided = contract.Contains("SkipUndecided", StringComparison.Ordinal);
+            Assert.True(inside.Errors.Length == 0 || !decided && inside.Errors.All(error => error.EndsWith("declare handle ownership", StringComparison.Ordinal)),
+                $"Seed {seed}\n{string.Join("\n", inside.Errors)}");
+            if (inside.Errors.Length == 0) headers.Add(inside.Header);
         });
         // Otherwise this would mostly compare empty results.
-        Assert.InRange(generated, size / 2, size);
+        Assert.InRange(headers.Count, size * 3 / 4, size);
+        ClientCompiler.Check([.. headers]);
     }
 }

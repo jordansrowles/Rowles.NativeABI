@@ -146,7 +146,10 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                 var except = a.NamedArguments.FirstOrDefault(x => x.Key == "Except").Value;
                 var hidden = except.Kind == TypedConstantKind.Array && !except.IsNull ? except.Values.Select(v => (string)v.Value).ToList() : new List<string>();
                 var anchor = (INamedTypeSymbol)a.ConstructorArguments[0].Value;
-                var used = new HashSet<string>(handles.Values, StringComparer.Ordinal);
+                // The support code has types of its own, such as the error, and so can the project.
+                var used = new HashSet<string>(handles.Values.Concat(AllTypes(compilation.Assembly.GlobalNamespace, publicOnly: false).SelectMany(t => t.GetAttributes())
+                    .Where(x => x.AttributeClass?.ToDisplayString() is "Rowles.NativeABI.Attributes.NativeHandleAttribute" or "Rowles.NativeABI.Attributes.NativeStructAttribute")
+                    .Select(x => Named(x.ConstructorArguments[0].Value))), StringComparer.Ordinal) { library + "_object", library + "_status" };
                 foreach (var type in AllTypes(anchor.ContainingAssembly.GlobalNamespace).Where(t => !handles.ContainsKey(t)).OrderBy(t => t.ToDisplayString(), StringComparer.Ordinal))
                 {
                     if (frozen && !selection.Includes(type)) continue;

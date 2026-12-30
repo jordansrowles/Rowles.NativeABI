@@ -79,6 +79,7 @@ public sealed class InputTests
                 public static partial string? ClosedBy(object target) => null;
                 internal static (int, int, int) AbiVersion => (0, 1, 0);
                 internal const string ContractHash = "", LibraryVersion = "";
+                internal static System.ReadOnlySpan<byte> Identity => default;
             }
             """, cancellationToken: TestContext.Current.CancellationToken)).Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success);
         var wrapper = Compile("[assembly: NativeProject(typeof(Garden), \"test_garden\")]").WithAssemblyName("Wrapper")

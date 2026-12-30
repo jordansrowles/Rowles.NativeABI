@@ -38,9 +38,9 @@ internal static class NativeCommon
     /// <summary>Gets the message of an error.</summary>
     [NativeExport("~error_message")]
     public static string ErrorMessage(NativeError failure) => failure.Exception.Message;
-    /// <summary>Gets the managed type and stack of an error, for bug reports.</summary>
+    /// <summary>Gets the managed type and stack of an error, for bug reports. The last line says which API and version the library has.</summary>
     [NativeExport("~error_detail")]
-    public static string ErrorDetail(NativeError failure) => failure.Exception.ToString();
+    public static string ErrorDetail(NativeError failure) => failure.Exception + "\n" + System.Text.Encoding.UTF8.GetString(NativeHooks.Identity);
 
     /// <summary>Creates a cancellation signal that any thread may trigger.</summary>
     [NativeExport("~cancel_new")]

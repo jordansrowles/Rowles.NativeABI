@@ -374,9 +374,23 @@ nativeabi verify "$dll" "$library" Park.h native-abi.lock
 nativeabi review "$dll" candidate.tsv reviewed.tsv --strict
 ```
 
-`NativeABIRequireLock` fails the build if the lock file is missing or has changes that are not committed. `verify`
-checks that the library exports exactly what the header says, and that the structs match it. It uses `nm`, or `dumpbin` on Windows. Use the managed
-DLL from the same publish. `report`, `verify`, `review` and `diff` can write `--json`.
+`NativeABIRequireLock` fails the build if the lock file is missing or has changes that are not committed.
+
+`verify` checks that the four files belong together. The header and the lock file must be the ones from the managed DLL,
+the structs must match the header, and the library must export exactly what the header says. It uses `nm`, or `dumpbin`
+on Windows. Each library also contains a line such as `C API 3f9a…, library version 1.2.0`, so `verify` notices a
+library from another build if its C API or version differs. It can do that without loading the library, so you can check
+one for another system. The details of every error end with the same line, which helps with bug reports.
+
+Add `--run` to load the library as well, in a process of its own, and ask it what it is. That needs the system that the
+library is for.
+
+`verify` cannot see that a method behaves differently if the C API and the version are the same. Give every release a
+version of its own. The output of `--json` has the SHA-256 of each file, so you can keep it with the release and see
+later whether a file has changed. `report`, `review` and `diff` can write `--json` too.
+
+`review` compares the code behind each function. It reads your library and the DLLs that you add to the command, and
+says which others it left out.
 
 You can also pin a frozen release with `NativeABIExpectedVersion`, `NativeABIExpectedHash` and
 `NativeABIExpectedLibraryVersion`. To keep the lock file somewhere else, set `NativeABIContractPath`.

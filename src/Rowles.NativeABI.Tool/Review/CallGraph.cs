@@ -16,6 +16,8 @@ internal sealed class CallGraph(HashSet<Assembly> scope)
         {
             var (method, indirect) = next;
             if (!scope.Contains(method.Module.Assembly)) continue;
+            // It names the version, so it changes in every release.
+            if (method.Name == "get_Identity" && method.DeclaringType?.FullName == "Rowles.NativeABI.Runtime.NativeHooks") continue;
             // Collapse inherited views. Keep closed arguments when resolving interface calls.
             if (method.ReflectedType != method.DeclaringType)
                 method = method.Module.ResolveMethod(method.MetadataToken)!;

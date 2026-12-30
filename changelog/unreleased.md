@@ -20,6 +20,10 @@
 - On Windows, publishing places the import library beside the DLL for C and C++ clients. ([e9793bc07](https://github.com/jordansrowles/LeanCorpus/commit/e9793bc077f833210c524e43cfb877a765c72fec))
 - The lock file and the header say what each buffer and list holds, such as text, bytes or `int32_t`, and whether it can be missing. Changing one of these fails the build.
 - Lists with nullable items, such as `string?[]`, accept missing items.
+- `verify` notices a library from another build, lists every problem at once, says what it checked, and gives the SHA-256 of each file with `--json`. With `--run` it loads the library and asks it what it is.
+- The details of an error end with the C API and version of the library.
+- `report --json` lists each function and each left-out member as a record.
+- `review` says which libraries it did not compare.
 
 ## Fixed
 

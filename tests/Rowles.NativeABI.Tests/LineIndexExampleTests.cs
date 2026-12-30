@@ -35,7 +35,7 @@ public sealed class LineIndexExampleTests
         }
     }
 
-    /// <summary>A program that was built for one version of a library runs with the next one, without a reNativeBuild.</summary>
+    /// <summary>A program that was built for one version of a library runs with the next one, without building it again.</summary>
     [Fact(Explicit = true)]
     public async Task ProgramWorksWithNewerLibrary()
     {
@@ -68,11 +68,23 @@ public sealed class LineIndexExampleTests
         Assert.StartsWith("0.2.0 " + result.RootElement.GetProperty("NativeHash").GetString() + " ", metadata);
         Assert.False(string.IsNullOrWhiteSpace(metadata.Split(' ').Last()));
 
+        // A release with the library of the other version, in both directions. The exported names are the same, so only the identity differs.
+        string firstManaged = NativeBuild.Managed(example + "/LineIndex.csproj", "lines"), secondManaged = NativeBuild.Managed(Path.Combine(next, "LineIndexNext.csproj"), "lines");
+        await ExpectWrongLibrary(firstManaged, second, header, firstManifest);
+        await ExpectWrongLibrary(secondManaged, first, Path.Combine(directory, "lines.h"), secondManifest);
+
         string moved = Path.Combine(directory, Path.GetFileName(program));
         File.Copy(program, moved);
         await File.WriteAllTextAsync(Path.Combine(directory, "two.txt"), "one\nthree\n", TestContext.Current.CancellationToken);
         await Expect(moved, directory, 0, "2 lines, 10 bytes, longest is line 2 with 5 bytes", "two.txt");
         await Expect(moved, directory, 0, "2: three", "two.txt", "find", "ee");
+    }
+
+    private static async Task ExpectWrongLibrary(string managed, string library, string header, string manifest)
+    {
+        using var report = JsonDocument.Parse(await NativeBuild.ToolFails("verify", managed, library, header, manifest, "--run", "--json"));
+        var failed = report.RootElement.GetProperty("Checks").EnumerateArray().Where(check => check.GetProperty("Result").GetString() == "failed");
+        Assert.Equal(["build", "run"], failed.Select(check => check.GetProperty("Name").GetString()));
     }
 
     private static async Task Expect(string program, string folder, int exitCode, string text, params string[] arguments)

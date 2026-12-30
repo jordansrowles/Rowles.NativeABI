@@ -12,7 +12,9 @@ public sealed class ReviewTests
         var library = Original.Value;
         var names = SemanticLock.Exports(Load(library)).Keys.ToList();
         names.AddRange(["DotNetRuntimeDebugHeader", "DotNetRuntimeContractDescriptor", "BrotliDecoderDecompress", "_kBrotliPrefixCodeRanges"]);
-        Assert.Empty(BinaryContract.Compare(names, library.Header, library.Lock));
+        Assert.Empty(BinaryContract.Compare(names, library.Header, library.Lock, windows: true));
+        // Only Windows libraries export the compression functions of .NET.
+        Assert.Equal(["Unexpected symbol BrotliDecoderDecompress", "Unexpected symbol _kBrotliPrefixCodeRanges"], BinaryContract.Compare(names, library.Header, library.Lock));
         names.Remove("test_time");
         names.Add("test_surprise");
         var failures = BinaryContract.Compare(names, library.Header.Replace("test_read(", "test_other("), library.Lock);

@@ -63,6 +63,14 @@ public static class SemanticLock
         return rows;
     }
 
+    /// <summary>The libraries that the exports call and that were not given, so their code was not compared. Leaves out .NET itself.</summary>
+    public static string[] NotCompared(IEnumerable<string> rows)
+    {
+        string framework = RuntimeEnvironment.GetRuntimeDirectory();
+        return [.. rows.Where(row => row.StartsWith("outside ", StringComparison.Ordinal)).Select(row => row[(row.IndexOf(" -> ", StringComparison.Ordinal) + 4)..].Split(':')[0])
+            .Distinct().Where(name => !File.Exists(Path.Combine(framework, name + ".dll"))).Order(StringComparer.Ordinal)];
+    }
+
     // Collect boundary hints from helpers in this assembly as well as the method itself.
     public static SortedSet<int> IntegerLiterals(MethodBase method)
     {

@@ -11,6 +11,7 @@ internal sealed class NativeBuild
     public static readonly string Framework = $"net{Environment.Version.Major}.0";
     public static readonly string Rid = RuntimeInformation.RuntimeIdentifier;
     private static readonly string s_tools = Path.Combine(Output, "tools");
+    private static readonly string s_tool = Path.Combine(s_tools, OperatingSystem.IsWindows() ? "nativeabi.exe" : "nativeabi");
     private static readonly Lock s_log = new();
     private static readonly Lazy<Task> s_package = new(Pack);
     private static readonly string[] s_settings = ["-c", "Release", "-m:2", "-p:NuGetAudit=false", "-p:ArtifactsPath=" + Path.Combine(Output, "build")];
@@ -52,7 +53,9 @@ internal sealed class NativeBuild
     }
 
     /// <summary>Runs a program and requires it to succeed.</summary>
-    public static async Task<string> Run(string directory, string command, params string[] arguments)
+    public static Task<string> Run(string directory, string command, params string[] arguments) => Run(directory, 0, command, arguments);
+
+    private static async Task<string> Run(string directory, int exitCode, string command, string[] arguments)
     {
         var start = new ProcessStartInfo(command, arguments)
         {
@@ -74,7 +77,7 @@ internal sealed class NativeBuild
         }
         string log = await stdout + await stderr;
         lock (s_log) File.AppendAllText(Path.Combine(Output, "commands.log"), $"{command} {string.Join(" ", arguments)}\n{log}\n");
-        Assert.True(process.ExitCode == 0, $"{command} {string.Join(" ", arguments)}\nexited with {process.ExitCode}\n{log}");
+        Assert.True(process.ExitCode == exitCode, $"{command} {string.Join(" ", arguments)}\nexited with {process.ExitCode}\n{log}");
         return log;
     }
 
@@ -87,7 +90,7 @@ internal sealed class NativeBuild
     {
         string library = await Publish(project, assembly, committed ? ["-p:NativeABIRequireLock=true"] : []);
         string directory = Path.GetDirectoryName(library)!, managed = Managed(project, assembly);
-        await Tool("verify", managed, library, Path.Combine(directory, assembly + ".h"), contract, "--json");
+        await Tool("verify", managed, library, Path.Combine(directory, assembly + ".h"), contract, "--run", "--json");
         await Tool("report", managed, "--json");
         string candidate = Path.Combine(directory, "review.tsv"), baseline = Path.Combine(directory, "reviewed.tsv");
         await Tool("review", managed, candidate, "-");
@@ -106,7 +109,7 @@ internal sealed class NativeBuild
         await Tool(["select", Managed(project, assembly), manifest, "0.2.0", .. selection]);
         string library = await Publish(project, assembly,
             ["-p:NativeABIMode=Frozen", "-p:NativeABIContractPath=" + manifest, "-p:NativeABIExpectedVersion=0.2.0"], name);
-        await Tool("verify", Managed(project, assembly), library, Path.Combine(Path.GetDirectoryName(library)!, assembly + ".h"), manifest, "--json");
+        await Tool("verify", Managed(project, assembly), library, Path.Combine(Path.GetDirectoryName(library)!, assembly + ".h"), manifest, "--run", "--json");
         return (library, manifest);
     }
 
@@ -170,10 +173,12 @@ internal sealed class NativeBuild
         return Path.Combine(directory, client);
     }
 
-    private static string Managed(string project, string assembly) =>
+    public static string Managed(string project, string assembly) =>
         Path.Combine(Output, "build", "bin", Path.GetFileNameWithoutExtension(project), $"release_{Framework}_{Rid}", assembly + ".dll");
 
     /// <summary>Runs the tool that was installed from its package.</summary>
-    public static Task<string> Tool(params string[] arguments) =>
-        Run(Output, Path.Combine(s_tools, OperatingSystem.IsWindows() ? "nativeabi.exe" : "nativeabi"), arguments);
+    public static Task<string> Tool(params string[] arguments) => Run(Output, 0, s_tool, arguments);
+
+    /// <summary>Runs the tool and requires it to find a problem.</summary>
+    public static Task<string> ToolFails(params string[] arguments) => Run(Output, 1, s_tool, arguments);
 }

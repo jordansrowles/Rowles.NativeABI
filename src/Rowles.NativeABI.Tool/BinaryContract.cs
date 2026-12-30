@@ -5,9 +5,11 @@ namespace Rowles.NativeABI.Tool;
 
 public static class BinaryContract
 {
-    public static string[] Verify(string path, string header, string contract)
+    /// <param name="target">The system and processor of the library, such as win-x64.</param>
+    public static string[] Verify(string path, string target, string header, string contract)
     {
-        var command = new ProcessStartInfo(OperatingSystem.IsWindows() ? "dumpbin" : "nm")
+        string tool = OperatingSystem.IsWindows() ? "dumpbin" : "nm";
+        var command = new ProcessStartInfo(tool)
         {
             RedirectStandardOutput = true,
             UseShellExecute = false
@@ -20,7 +22,7 @@ public static class BinaryContract
             command.ArgumentList.Add("--defined-only");
         }
         command.ArgumentList.Add(Path.GetFullPath(path));
-        using var process = Process.Start(command)!;
+        using var process = Start(command, tool);
         var names = new List<string>();
         while (process.StandardOutput.ReadLine() is { } line)
         {
@@ -38,10 +40,20 @@ public static class BinaryContract
         }
         process.WaitForExit();
         if (process.ExitCode != 0) throw new InvalidDataException("Cannot read native exports.");
-        return Compare(names, header, contract);
+        return Compare(names, header, contract, target.StartsWith("win-", StringComparison.Ordinal));
     }
 
-    public static string[] Compare(IEnumerable<string> symbols, string header, string contract)
+    private static Process Start(ProcessStartInfo command, string tool)
+    {
+        try { return Process.Start(command)!; }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            throw new InvalidDataException(tool + " lists the exports of a library, and it was not found. " + (OperatingSystem.IsWindows()
+                ? "Install Visual Studio with the C++ tools, and use its developer command prompt." : "Install binutils, or the command line tools on macOS."), error);
+        }
+    }
+
+    public static string[] Compare(IEnumerable<string> symbols, string header, string contract, bool windows = false)
     {
         if (contract.StartsWith(Manifest.Marker, StringComparison.Ordinal))
             contract = string.Concat(Manifest.Parse(contract).Entries.Values.Select(e => e.Legacy));
@@ -51,7 +63,7 @@ public static class BinaryContract
         if (expected.Count == 0) throw new InvalidDataException("No exports in contract.");
         var declarations = header.Split('\n').Where(line => line.Contains("_API int32_t ", StringComparison.Ordinal))
             .Select(line => line[(line.IndexOf(' ') + 1)..].TrimEnd('\r', ';')).ToHashSet(StringComparer.Ordinal);
-        var actual = symbols.Where(name => !FromDotNet(name)).ToHashSet(StringComparer.Ordinal);
+        var actual = symbols.Where(name => expected.ContainsKey(name) || !FromDotNet(name, windows)).ToHashSet(StringComparer.Ordinal);
         return expected.Keys.Except(actual).Select(name => "Missing symbol " + name)
             .Concat(actual.Except(expected.Keys).Select(name => "Unexpected symbol " + name))
             .Concat(expected.Values.Except(declarations).Select(name => "Missing declaration " + name))
@@ -63,6 +75,6 @@ public static class BinaryContract
     /// Whether .NET itself exports the symbol. On Windows, a library that uses compression also exports the
     /// functions of the Brotli library that .NET links into it.
     /// </summary>
-    private static bool FromDotNet(string name) => name is "DotNetRuntimeDebugHeader" or "DotNetRuntimeContractDescriptor"
-        || name.StartsWith("Brotli", StringComparison.Ordinal) || name.StartsWith("_kBrotli", StringComparison.Ordinal);
+    private static bool FromDotNet(string name, bool windows) => name is "DotNetRuntimeDebugHeader" or "DotNetRuntimeContractDescriptor"
+        || windows && (name.StartsWith("Brotli", StringComparison.Ordinal) || name.StartsWith("_kBrotli", StringComparison.Ordinal));
 }

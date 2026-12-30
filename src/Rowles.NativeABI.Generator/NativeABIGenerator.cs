@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -62,7 +63,10 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
     /// <summary>Lets the support code compile when there is no C API, so the build only shows the error that explains why.</summary>
     private const string NoHooks = Preamble + "internal static partial class NativeHooks\n{\n"
         + "    public static partial int Classify(global::System.Exception exception) => 0;\n    public static partial string ClosedBy(object target) => null;\n"
-        + "    internal static (int,int,int) AbiVersion => default;\n    internal const string ContractHash = \"\";\n    internal const string LibraryVersion = \"\";\n}\n";
+        + "    internal static (int,int,int) AbiVersion => default;\n    internal const string ContractHash = \"\";\n    internal const string LibraryVersion = \"\";\n    internal static global::System.ReadOnlySpan<byte> Identity => default;\n}\n";
+
+    private static readonly string s_version = typeof(NativeABIGenerator).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion.Split('+')[0];
 
     private static void Run(GeneratorOutput context, Compilation compilation, ImmutableArray<string> lockTexts, AnalyzerConfigOptions options, LibraryDocumentation documentation)
     {
@@ -443,13 +447,19 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         context.Files["NativeEnums"] = Preamble + cs;
         cs.Clear().Append("internal static partial class NativeHooks\n{\n    public static partial int Classify(global::System.Exception exception) => exception switch { " + string.Concat(classified.Select(x => TypeMapper.Cs(x.Type) + " => " + x.Status + ", ")) + "_ => 0 };\n");
         cs.Append("    public static partial string ClosedBy(object target) => target switch { " + string.Concat(closedBy.Select(x => TypeMapper.Cs(x.Type) + " => \"" + x.Function + "\", ")) + "_ => null };\n");
+        var described = "C API " + manifest.NativeHash + ", library version " + Setting("Version");
         var abi = frozen ? manifest.Abi : new Version(0, 1, 0);
         cs.Append("    internal static (int,int,int) AbiVersion => (" + abi.Major + "," + abi.Minor + "," + abi.Build +
             ");\n    internal const string ContractHash = " + SymbolDisplay.FormatLiteral(manifest.NativeHash, true) +
-            ";\n    internal const string LibraryVersion = " + SymbolDisplay.FormatLiteral(Setting("Version"), true) + ";\n}\n");
+            ";\n    internal const string LibraryVersion = " + SymbolDisplay.FormatLiteral(Setting("Version"), true) +
+            // Native AOT packs ordinary strings, so only bytes can be found again in the published library.
+            ";\n    internal static global::System.ReadOnlySpan<byte> Identity => " + SymbolDisplay.FormatLiteral(described, true) + "u8;\n}\n");
         context.Files["NativeHooks"] = Preamble + cs;
         cs.Clear().Append("internal static unsafe class NativeABIText\n{\n    /// <summary>Compares the layouts in the header with the ones .NET uses. Empty when they agree.</summary>\n    public static string VerifyLayouts()\n    {\n        var bad = \"\";\n" + string.Concat(layouts.Select(x => x.Verify())) + "        return bad;\n    }\n    public const string Header = ").Append(SymbolDisplay.FormatLiteral(header, true)).Append(";\n    public const string Baseline = ").Append(SymbolDisplay.FormatLiteral(lockTexts.FirstOrDefault() ?? "", true)).Append(";\n    public const string Lock = ")
           .Append(SymbolDisplay.FormatLiteral(candidate, true))
+          .Append(";\n    /// <summary>Changes when a tool made for an older version could not read this.</summary>\n    public const int Format = 1")
+          .Append(";\n    public const string Generator = ").Append(SymbolDisplay.FormatLiteral(s_version, true))
+          .Append(";\n    public const string Identity = ").Append(SymbolDisplay.FormatLiteral(described, true))
           .Append(";\n    public const string LibraryVersion = NativeHooks.LibraryVersion")
           .Append(";\n    public const string Manifest = ").Append(frozen ? "Lock" : SymbolDisplay.FormatLiteral(manifest.Text, true))
           .Append(";\n    public const string Skipped = ").Append(SymbolDisplay.FormatLiteral(skippedMembers.ToString(), true))

@@ -140,8 +140,11 @@ public sealed class OperationTests
         }
         """;
 
-    [Fact]
-    public void CReadsTheResultAfterFreeingEverything()
+    /// <summary>The library maps the exceptions of a cancellation to 100, which is not for work that was cancelled.</summary>
+    [Theory]
+    [InlineData(false, "0 Top has 5 litres, 1 open")]
+    [InlineData(true, "8 ")]
+    public void CReadsTheResultAfterFreeingEverything(bool stop, string end)
     {
         var run = Load(Generate(Ponds + """
             internal static unsafe class Probe {
@@ -166,14 +169,14 @@ public sealed class OperationTests
                     if (stop) trigger(cancel, null); else Ponds.Water.SetResult();
                     log += " " + free(pond, null) + free(cancel, null) + free(pond, null);
                     log += " " + wait(operation, 60000, &ready, null) + ready + finish(operation, null, null);
-                    log += " " + finish(operation, &text, null) + " " + System.Text.Encoding.UTF8.GetString(text.Data, (int)text.Len) + " ";
+                    log += " " + finish(operation, &text, null) + " " + (text.Data == null ? "" : System.Text.Encoding.UTF8.GetString(text.Data, (int)text.Len)) + " ";
                     log += finish(operation, &text, null) + "" + free(operation, null) + free(operation, null) + Pond.Open;
                     return log;
                 }
             }
             """)).GetType("Probe")!.GetMethod("Run")!;
         // Started without room for the operation, then well. Not ready, still running, wrong function.
-        Assert.Equal("10 00122 002 011 0 Top has 5 litres, 1 open 12020", run.Invoke(null, [false]));
+        Assert.Equal($"10 00122 002 011 {end} 12020", run.Invoke(null, [stop]));
     }
 
     [Fact]

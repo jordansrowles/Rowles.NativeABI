@@ -293,8 +293,8 @@ def uses(library):
     constructors = [name for name in library.functions if re.search(r"(^|_)new(_|$)", name)]
     others = [name for name in library.functions if name not in constructors and name not in skipped
               and not any(parameter.type == "void*" and parameter.name in name for parameter in library.functions[name])]
-    # Lists come from other functions, so theirs are last.
-    others.sort(key=lambda name: name.startswith("list_"))
+    # Lists come from other functions, so theirs are late. Everything after a cancellation would only be cancelled.
+    others.sort(key=lambda name: (name == "cancel_trigger", name.startswith("list_")))
     for name in constructors + others:
         parameters = library.functions[name][:-1]
         method = bool(parameters) and library.is_handle(parameters[0])

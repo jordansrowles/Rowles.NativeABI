@@ -1,0 +1,87 @@
+inh_status	T:Rowles.NativeABI.Runtime.NativeStatus	enum int32_t OK=0 INVALID_ARGUMENT=1 INVALID_HANDLE=2 NOT_FOUND=3 IO=4 CORRUPT=5 CANCELLED=8 CLOSED=9 TIMEOUT=10 UNSUPPORTED=11 INVALID_STATE=12 OUT_OF_MEMORY=13 FORKED=14 INTERNAL=99
+inh_buffer	S:inh_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+inh_guid	S:inh_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
+inh_str	S:inh_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+inh_abi_version	X:inh_abi_version	int32_t inh_abi_version(int32_t* major, int32_t* minor, int32_t* patch, inh_error** error)
+inh_animal_feed	global::Parks.Inheritance.Animal|M:Parks.Inheritance.Animal.Feed(System.Int32)	int32_t inh_animal_feed(inh_animal* self, int32_t portions, int32_t* result, inh_error** error)
+inh_animal_get_legs	global::Parks.Inheritance.Animal|M:Parks.Inheritance.Animal.get_Legs	int32_t inh_animal_get_legs(inh_animal* self, int32_t* result, inh_error** error)
+inh_animal_get_name	global::Parks.Inheritance.Animal|M:Parks.Inheritance.Animal.get_Name	int32_t inh_animal_get_name(inh_animal* self, inh_buffer* result, inh_error** error) | required result
+inh_animal_kind	global::Parks.Inheritance.Animal|M:Parks.Inheritance.Animal.Kind	int32_t inh_animal_kind(inh_animal* self, inh_buffer* result, inh_error** error) | required result
+inh_animal_sound	global::Parks.Inheritance.Animal|M:Parks.Inheritance.Animal.Sound(System.Int32)	int32_t inh_animal_sound(inh_animal* self, int32_t times, inh_buffer* result, inh_error** error) | times=1, required result
+inh_bench_get_first	global::Parks.Inheritance.Bench|M:Parks.Inheritance.Bench.get_First	int32_t inh_bench_get_first(inh_bench* self, inh_bench_leg** result, inh_error** error) | required result
+inh_bench_leg_get_length	global::Parks.Inheritance.Bench.Leg|M:Parks.Inheritance.Bench.Leg.get_Length	int32_t inh_bench_leg_get_length(inh_bench_leg* self, int32_t* result, inh_error** error)
+inh_bench_leg_new	global::Parks.Inheritance.Bench.Leg|M:Parks.Inheritance.Bench.Leg.#ctor	int32_t inh_bench_leg_new(inh_bench_leg** result, inh_error** error) | owned
+inh_bench_leg_set_length	global::Parks.Inheritance.Bench.Leg|M:Parks.Inheritance.Bench.Leg.set_Length(System.Int32)	int32_t inh_bench_leg_set_length(inh_bench_leg* self, int32_t value, inh_error** error)
+inh_bench_new	global::Parks.Inheritance.Bench|M:Parks.Inheritance.Bench.#ctor	int32_t inh_bench_new(inh_bench** result, inh_error** error) | owned
+inh_buffer_free	X:inh_buffer_free	int32_t inh_buffer_free(const inh_buffer* buffer, inh_error** error)
+inh_cancel_new	X:inh_cancel_new	int32_t inh_cancel_new(inh_cancel** result, inh_error** error) | owned, required result
+inh_cancel_trigger	X:inh_cancel_trigger	int32_t inh_cancel_trigger(inh_cancel* cancel, inh_error** error) | cancel=required
+inh_dog_kind	global::Parks.Inheritance.Dog|M:Parks.Inheritance.Dog.Kind	int32_t inh_dog_kind(inh_dog* self, inh_buffer* result, inh_error** error) | required result
+inh_dog_new	global::Parks.Inheritance.Dog|M:Parks.Inheritance.Dog.#ctor(System.String)	int32_t inh_dog_new(const char* name, size_t name_len, inh_dog** result, inh_error** error) | owned, name=required
+inh_error_detail	X:inh_error_detail	int32_t inh_error_detail(inh_error* failure, inh_buffer* result, inh_error** error) | failure=required, required result
+inh_error_message	X:inh_error_message	int32_t inh_error_message(inh_error* failure, inh_buffer* result, inh_error** error) | failure=required, required result
+inh_error_status	X:inh_error_status	int32_t inh_error_status(inh_error* failure, inh_status* result, inh_error** error) | failure=required
+inh_feed_all	X:inh_feed_all	int32_t inh_feed_all(inh_animal* const* animals, size_t animals_count, int32_t portions, int32_t* result, inh_error** error) | animals=required
+inh_free	X:inh_free	int32_t inh_free(void* handle, inh_error** error)
+inh_i_feeds_feed	global::Parks.Inheritance.IFeeds|M:Parks.Inheritance.IFeeds.Feed(System.Int32)	int32_t inh_i_feeds_feed(inh_i_feeds* self, int32_t portions, int32_t* result, inh_error** error)
+inh_int_box_get_value	global::Parks.Inheritance.Box<int>|M:Parks.Inheritance.Box{System.Int32}.get_Value	int32_t inh_int_box_get_value(inh_int_box* self, int32_t* result, inh_error** error)
+inh_int_box_new	global::Parks.Inheritance.Box<int>|M:Parks.Inheritance.Box{System.Int32}.#ctor(System.Int32)	int32_t inh_int_box_new(int32_t value, inh_int_box** result, inh_error** error) | owned
+inh_int_box_same	global::Parks.Inheritance.Box<int>|M:Parks.Inheritance.Box{System.Int32}.Same(System.Int32)	int32_t inh_int_box_same(inh_int_box* self, int32_t other, bool* result, inh_error** error)
+inh_list_copy_bool	X:inh_list_copy_bool	int32_t inh_list_copy_bool(inh_list* list, uint8_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_byte	X:inh_list_copy_byte	int32_t inh_list_copy_byte(inh_list* list, uint8_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_char	X:inh_list_copy_char	int32_t inh_list_copy_char(inh_list* list, uint16_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_double	X:inh_list_copy_double	int32_t inh_list_copy_double(inh_list* list, double* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_float	X:inh_list_copy_float	int32_t inh_list_copy_float(inh_list* list, float* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_int	X:inh_list_copy_int	int32_t inh_list_copy_int(inh_list* list, int32_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_long	X:inh_list_copy_long	int32_t inh_list_copy_long(inh_list* list, int64_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_nuint	X:inh_list_copy_nuint	int32_t inh_list_copy_nuint(inh_list* list, size_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_sbyte	X:inh_list_copy_sbyte	int32_t inh_list_copy_sbyte(inh_list* list, int8_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_short	X:inh_list_copy_short	int32_t inh_list_copy_short(inh_list* list, int16_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_uint	X:inh_list_copy_uint	int32_t inh_list_copy_uint(inh_list* list, uint32_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_ulong	X:inh_list_copy_ulong	int32_t inh_list_copy_ulong(inh_list* list, uint64_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_copy_ushort	X:inh_list_copy_ushort	int32_t inh_list_copy_ushort(inh_list* list, uint16_t* destination, size_t destination_count, size_t* written, inh_error** error) | list=required, written=Out
+inh_list_count	X:inh_list_count	int32_t inh_list_count(inh_list* list, int32_t* result, inh_error** error) | list=required
+inh_list_get_bool	X:inh_list_get_bool	int32_t inh_list_get_bool(inh_list* list, int32_t index, bool* result, inh_error** error) | list=required
+inh_list_get_byte	X:inh_list_get_byte	int32_t inh_list_get_byte(inh_list* list, int32_t index, uint8_t* result, inh_error** error) | list=required
+inh_list_get_char	X:inh_list_get_char	int32_t inh_list_get_char(inh_list* list, int32_t index, uint16_t* result, inh_error** error) | list=required
+inh_list_get_double	X:inh_list_get_double	int32_t inh_list_get_double(inh_list* list, int32_t index, double* result, inh_error** error) | list=required
+inh_list_get_float	X:inh_list_get_float	int32_t inh_list_get_float(inh_list* list, int32_t index, float* result, inh_error** error) | list=required
+inh_list_get_int	X:inh_list_get_int	int32_t inh_list_get_int(inh_list* list, int32_t index, int32_t* result, inh_error** error) | list=required
+inh_list_get_long	X:inh_list_get_long	int32_t inh_list_get_long(inh_list* list, int32_t index, int64_t* result, inh_error** error) | list=required
+inh_list_get_nuint	X:inh_list_get_nuint	int32_t inh_list_get_nuint(inh_list* list, int32_t index, size_t* result, inh_error** error) | list=required
+inh_list_get_object	X:inh_list_get_object	int32_t inh_list_get_object(inh_list* list, int32_t index, inh_object** result, inh_error** error) | borrowed, list=required, nullable result
+inh_list_get_sbyte	X:inh_list_get_sbyte	int32_t inh_list_get_sbyte(inh_list* list, int32_t index, int8_t* result, inh_error** error) | list=required
+inh_list_get_short	X:inh_list_get_short	int32_t inh_list_get_short(inh_list* list, int32_t index, int16_t* result, inh_error** error) | list=required
+inh_list_get_string	X:inh_list_get_string	int32_t inh_list_get_string(inh_list* list, int32_t index, inh_buffer* result, inh_error** error) | list=required, nullable result
+inh_list_get_uint	X:inh_list_get_uint	int32_t inh_list_get_uint(inh_list* list, int32_t index, uint32_t* result, inh_error** error) | list=required
+inh_list_get_ulong	X:inh_list_get_ulong	int32_t inh_list_get_ulong(inh_list* list, int32_t index, uint64_t* result, inh_error** error) | list=required
+inh_list_get_ushort	X:inh_list_get_ushort	int32_t inh_list_get_ushort(inh_list* list, int32_t index, uint16_t* result, inh_error** error) | list=required
+inh_live_handles	X:inh_live_handles	int32_t inh_live_handles(int32_t* result, inh_error** error)
+inh_map_get_side	global::Parks.Inheritance.North.Map|M:Parks.Inheritance.North.Map.get_Side	int32_t inh_map_get_side(inh_map* self, inh_buffer* result, inh_error** error) | required result
+inh_map_new	global::Parks.Inheritance.North.Map|M:Parks.Inheritance.North.Map.#ctor	int32_t inh_map_new(inh_map** result, inh_error** error) | owned
+inh_overloads_close	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.Close	int32_t inh_overloads_close(inh_overloads* self, inh_buffer* result, inh_error** error) | required result
+inh_overloads_close_with_reason	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.Close(System.String)	int32_t inh_overloads_close_with_reason(inh_overloads* self, const char* reason, size_t reason_len, inh_buffer* result, inh_error** error) | reason=required, required result
+inh_overloads_get_made	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.get_Made	int32_t inh_overloads_get_made(inh_overloads* self, inh_buffer* result, inh_error** error) | required result
+inh_overloads_new	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.#ctor	int32_t inh_overloads_new(inh_overloads** result, inh_error** error) | owned
+inh_overloads_new_with_number	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.#ctor(System.Int32)	int32_t inh_overloads_new_with_number(int32_t number, inh_overloads** result, inh_error** error) | owned
+inh_overloads_new_with_text	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.#ctor(System.String)	int32_t inh_overloads_new_with_text(const char* text, size_t text_len, inh_overloads** result, inh_error** error) | owned, text=required
+inh_overloads_open_int32	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.Open(System.Int32)	int32_t inh_overloads_open_int32(inh_overloads* self, int32_t number, inh_buffer* result, inh_error** error) | required result
+inh_overloads_open_int64	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.Open(System.Int64,System.Boolean)	int32_t inh_overloads_open_int64(inh_overloads* self, int64_t number, bool fast, inh_buffer* result, inh_error** error) | required result
+inh_overloads_open_string	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.Open(System.String)	int32_t inh_overloads_open_string(inh_overloads* self, const char* number, size_t number_len, inh_buffer* result, inh_error** error) | number=required, required result
+inh_overloads_open_with_number_fast	global::Parks.Inheritance.Overloads|M:Parks.Inheritance.Overloads.Open(System.Int32,System.Boolean)	int32_t inh_overloads_open_with_number_fast(inh_overloads* self, int32_t number, bool fast, inh_buffer* result, inh_error** error) | required result
+inh_path_get_length	global::Parks.Inheritance.South.Path|M:Parks.Inheritance.South.Path.get_Length	int32_t inh_path_get_length(inh_path* self, int32_t* result, inh_error** error)
+inh_path_new	global::Parks.Inheritance.South.Path|M:Parks.Inheritance.South.Path.#ctor	int32_t inh_path_new(inh_path** result, inh_error** error) | owned
+inh_puppy_new	global::Parks.Inheritance.Puppy|M:Parks.Inheritance.Puppy.#ctor(System.String)	int32_t inh_puppy_new(const char* name, size_t name_len, inh_puppy** result, inh_error** error) | owned, name=required
+inh_south_map_get_side	global::Parks.Inheritance.South.Map|M:Parks.Inheritance.South.Map.get_Side	int32_t inh_south_map_get_side(inh_south_map* self, inh_buffer* result, inh_error** error) | required result
+inh_south_map_new	global::Parks.Inheritance.South.Map|M:Parks.Inheritance.South.Map.#ctor	int32_t inh_south_map_new(inh_south_map** result, inh_error** error) | owned
+inh_spot_get_distance	global::Parks.Inheritance.Spot|M:Parks.Inheritance.Spot.get_Distance	int32_t inh_spot_get_distance(inh_spot* self, int32_t* result, inh_error** error)
+inh_spot_get_x	global::Parks.Inheritance.Spot|M:Parks.Inheritance.Spot.get_X	int32_t inh_spot_get_x(inh_spot* self, int32_t* result, inh_error** error)
+inh_spot_get_y	global::Parks.Inheritance.Spot|M:Parks.Inheritance.Spot.get_Y	int32_t inh_spot_get_y(inh_spot* self, int32_t* result, inh_error** error)
+inh_spot_new	global::Parks.Inheritance.Spot|M:Parks.Inheritance.Spot.#ctor(System.Int32,System.Int32)	int32_t inh_spot_new(int32_t x, int32_t y, inh_spot** result, inh_error** error) | owned
+inh_text_box_get_value	global::Parks.Inheritance.Box<string>|M:Parks.Inheritance.Box{System.String}.get_Value	int32_t inh_text_box_get_value(inh_text_box* self, inh_buffer* result, inh_error** error) | required result
+inh_text_box_new	global::Parks.Inheritance.Box<string>|M:Parks.Inheritance.Box{System.String}.#ctor(System.String)	int32_t inh_text_box_new(const char* value, size_t value_len, inh_text_box** result, inh_error** error) | owned, value=required
+inh_text_box_same	global::Parks.Inheritance.Box<string>|M:Parks.Inheritance.Box{System.String}.Same(System.String)	int32_t inh_text_box_same(inh_text_box* self, const char* other, size_t other_len, bool* result, inh_error** error) | other=required
+inh_ticket_get_doubled	global::Parks.Inheritance.Ticket|M:Parks.Inheritance.Ticket.get_Doubled	int32_t inh_ticket_get_doubled(inh_ticket* self, int32_t* result, inh_error** error)
+inh_ticket_get_holder	global::Parks.Inheritance.Ticket|M:Parks.Inheritance.Ticket.get_Holder	int32_t inh_ticket_get_holder(inh_ticket* self, inh_buffer* result, inh_error** error) | required result
+inh_ticket_get_price	global::Parks.Inheritance.Ticket|M:Parks.Inheritance.Ticket.get_Price	int32_t inh_ticket_get_price(inh_ticket* self, int32_t* result, inh_error** error)
+inh_ticket_new	global::Parks.Inheritance.Ticket|M:Parks.Inheritance.Ticket.#ctor(System.String,System.Int32)	int32_t inh_ticket_new(const char* holder, size_t holder_len, int32_t price, inh_ticket** result, inh_error** error) | owned, Holder=required

@@ -1,0 +1,73 @@
+shp_access	T:Parks.Shapes.Access	flags int32_t NONE=0 DEFAULT=1 WALK=1 CYCLE=2 BOTH=3
+shp_area_ground	T:Parks.Shapes.Area.Ground	enum int32_t GRASS=0 GRAVEL=5
+shp_large	T:Parks.Shapes.Large	enum int64_t LOW=-9223372036854775808 HIGH=9223372036854775807
+shp_large_plain	T:Parks.Shapes.LargePlain	enum uint64_t NONE=0 ALL=18446744073709551615
+shp_medium	T:Parks.Shapes.Medium	enum int16_t LOW=-32768 HIGH=32767
+shp_medium_plain	T:Parks.Shapes.MediumPlain	enum uint16_t NONE=0 ALL=65535
+shp_plain	T:Parks.Shapes.Plain	enum uint32_t NONE=0 ALL=4294967295
+shp_small	T:Parks.Shapes.Small	enum uint8_t NONE=0 ALL=255
+shp_status	T:Rowles.NativeABI.Runtime.NativeStatus	enum int32_t OK=0 INVALID_ARGUMENT=1 INVALID_HANDLE=2 NOT_FOUND=3 IO=4 CORRUPT=5 CANCELLED=8 CLOSED=9 TIMEOUT=10 UNSUPPORTED=11 INVALID_STATE=12 OUT_OF_MEMORY=13 FORKED=14 INTERNAL=99
+shp_tiny	T:Parks.Shapes.Tiny	enum int8_t LOW=-128 NONE=0 HIGH=127
+shp_buffer	S:shp_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+shp_guid	S:shp_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
+shp_mixed	S:shp_mixed	struct fixed size=32 align=8 tag:uint8_t@0 total:int64_t@8 count:int16_t@16 share:double@24
+shp_point	S:shp_point	struct fixed size=8 align=4 x:int32_t@0 y:int32_t@4
+shp_str	S:shp_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+shp_summary	S:shp_summary	struct sized size=16 align=8 struct_size:uint32_t@0 square:int32_t@4 edge:int64_t@8
+shp_abi_version	X:shp_abi_version	int32_t shp_abi_version(int32_t* major, int32_t* minor, int32_t* patch, shp_error** error)
+shp_area_echo_large	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoLarge(Parks.Shapes.Large)	int32_t shp_area_echo_large(shp_large value, shp_large* result, shp_error** error)
+shp_area_echo_large_plain	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoLargePlain(Parks.Shapes.LargePlain)	int32_t shp_area_echo_large_plain(shp_large_plain value, shp_large_plain* result, shp_error** error)
+shp_area_echo_medium	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoMedium(Parks.Shapes.Medium)	int32_t shp_area_echo_medium(shp_medium value, shp_medium* result, shp_error** error)
+shp_area_echo_medium_plain	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoMediumPlain(Parks.Shapes.MediumPlain)	int32_t shp_area_echo_medium_plain(shp_medium_plain value, shp_medium_plain* result, shp_error** error)
+shp_area_echo_plain	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoPlain(Parks.Shapes.Plain)	int32_t shp_area_echo_plain(shp_plain value, shp_plain* result, shp_error** error)
+shp_area_echo_small	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoSmall(Parks.Shapes.Small)	int32_t shp_area_echo_small(shp_small value, shp_small* result, shp_error** error)
+shp_area_echo_tiny	global::Parks.Shapes.Area|M:Parks.Shapes.Area.EchoTiny(Parks.Shapes.Tiny)	int32_t shp_area_echo_tiny(shp_tiny value, shp_tiny* result, shp_error** error)
+shp_area_get_allowed	global::Parks.Shapes.Area|M:Parks.Shapes.Area.get_Allowed	int32_t shp_area_get_allowed(shp_area* self, shp_access* result, shp_error** error)
+shp_area_get_height	global::Parks.Shapes.Area|M:Parks.Shapes.Area.get_Height	int32_t shp_area_get_height(shp_area* self, int32_t* result, shp_error** error)
+shp_area_get_surface	global::Parks.Shapes.Area|M:Parks.Shapes.Area.get_Surface	int32_t shp_area_get_surface(shp_area* self, shp_area_ground* result, shp_error** error)
+shp_area_get_width	global::Parks.Shapes.Area|M:Parks.Shapes.Area.get_Width	int32_t shp_area_get_width(shp_area* self, int32_t* result, shp_error** error)
+shp_area_new	global::Parks.Shapes.Area|M:Parks.Shapes.Area.#ctor(System.Int32,System.Int32)	int32_t shp_area_new(int32_t width, int32_t height, shp_area** result, shp_error** error) | owned
+shp_area_set_allowed	global::Parks.Shapes.Area|M:Parks.Shapes.Area.set_Allowed(Parks.Shapes.Access)	int32_t shp_area_set_allowed(shp_area* self, shp_access value, shp_error** error)
+shp_area_set_surface	global::Parks.Shapes.Area|M:Parks.Shapes.Area.set_Surface(Parks.Shapes.Area.Ground)	int32_t shp_area_set_surface(shp_area* self, shp_area_ground value, shp_error** error)
+shp_area_summarise	X:shp_area_summarise	int32_t shp_area_summarise(shp_area* area, shp_summary* result, shp_error** error) | area=required
+shp_buffer_free	X:shp_buffer_free	int32_t shp_buffer_free(const shp_buffer* buffer, shp_error** error)
+shp_cancel_new	X:shp_cancel_new	int32_t shp_cancel_new(shp_cancel** result, shp_error** error) | owned, required result
+shp_cancel_trigger	X:shp_cancel_trigger	int32_t shp_cancel_trigger(shp_cancel* cancel, shp_error** error) | cancel=required
+shp_error_detail	X:shp_error_detail	int32_t shp_error_detail(shp_error* failure, shp_buffer* result, shp_error** error) | failure=required, required result
+shp_error_message	X:shp_error_message	int32_t shp_error_message(shp_error* failure, shp_buffer* result, shp_error** error) | failure=required, required result
+shp_error_status	X:shp_error_status	int32_t shp_error_status(shp_error* failure, shp_status* result, shp_error** error) | failure=required
+shp_free	X:shp_free	int32_t shp_free(void* handle, shp_error** error)
+shp_list_copy_bool	X:shp_list_copy_bool	int32_t shp_list_copy_bool(shp_list* list, uint8_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_byte	X:shp_list_copy_byte	int32_t shp_list_copy_byte(shp_list* list, uint8_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_char	X:shp_list_copy_char	int32_t shp_list_copy_char(shp_list* list, uint16_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_double	X:shp_list_copy_double	int32_t shp_list_copy_double(shp_list* list, double* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_float	X:shp_list_copy_float	int32_t shp_list_copy_float(shp_list* list, float* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_int	X:shp_list_copy_int	int32_t shp_list_copy_int(shp_list* list, int32_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_long	X:shp_list_copy_long	int32_t shp_list_copy_long(shp_list* list, int64_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_nuint	X:shp_list_copy_nuint	int32_t shp_list_copy_nuint(shp_list* list, size_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_sbyte	X:shp_list_copy_sbyte	int32_t shp_list_copy_sbyte(shp_list* list, int8_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_short	X:shp_list_copy_short	int32_t shp_list_copy_short(shp_list* list, int16_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_uint	X:shp_list_copy_uint	int32_t shp_list_copy_uint(shp_list* list, uint32_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_ulong	X:shp_list_copy_ulong	int32_t shp_list_copy_ulong(shp_list* list, uint64_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_copy_ushort	X:shp_list_copy_ushort	int32_t shp_list_copy_ushort(shp_list* list, uint16_t* destination, size_t destination_count, size_t* written, shp_error** error) | list=required, written=Out
+shp_list_count	X:shp_list_count	int32_t shp_list_count(shp_list* list, int32_t* result, shp_error** error) | list=required
+shp_list_get_bool	X:shp_list_get_bool	int32_t shp_list_get_bool(shp_list* list, int32_t index, bool* result, shp_error** error) | list=required
+shp_list_get_byte	X:shp_list_get_byte	int32_t shp_list_get_byte(shp_list* list, int32_t index, uint8_t* result, shp_error** error) | list=required
+shp_list_get_char	X:shp_list_get_char	int32_t shp_list_get_char(shp_list* list, int32_t index, uint16_t* result, shp_error** error) | list=required
+shp_list_get_double	X:shp_list_get_double	int32_t shp_list_get_double(shp_list* list, int32_t index, double* result, shp_error** error) | list=required
+shp_list_get_float	X:shp_list_get_float	int32_t shp_list_get_float(shp_list* list, int32_t index, float* result, shp_error** error) | list=required
+shp_list_get_int	X:shp_list_get_int	int32_t shp_list_get_int(shp_list* list, int32_t index, int32_t* result, shp_error** error) | list=required
+shp_list_get_long	X:shp_list_get_long	int32_t shp_list_get_long(shp_list* list, int32_t index, int64_t* result, shp_error** error) | list=required
+shp_list_get_nuint	X:shp_list_get_nuint	int32_t shp_list_get_nuint(shp_list* list, int32_t index, size_t* result, shp_error** error) | list=required
+shp_list_get_object	X:shp_list_get_object	int32_t shp_list_get_object(shp_list* list, int32_t index, shp_object** result, shp_error** error) | borrowed, list=required, nullable result
+shp_list_get_sbyte	X:shp_list_get_sbyte	int32_t shp_list_get_sbyte(shp_list* list, int32_t index, int8_t* result, shp_error** error) | list=required
+shp_list_get_short	X:shp_list_get_short	int32_t shp_list_get_short(shp_list* list, int32_t index, int16_t* result, shp_error** error) | list=required
+shp_list_get_string	X:shp_list_get_string	int32_t shp_list_get_string(shp_list* list, int32_t index, shp_buffer* result, shp_error** error) | list=required, nullable result
+shp_list_get_uint	X:shp_list_get_uint	int32_t shp_list_get_uint(shp_list* list, int32_t index, uint32_t* result, shp_error** error) | list=required
+shp_list_get_ulong	X:shp_list_get_ulong	int32_t shp_list_get_ulong(shp_list* list, int32_t index, uint64_t* result, shp_error** error) | list=required
+shp_list_get_ushort	X:shp_list_get_ushort	int32_t shp_list_get_ushort(shp_list* list, int32_t index, uint16_t* result, shp_error** error) | list=required
+shp_live_handles	X:shp_live_handles	int32_t shp_live_handles(int32_t* result, shp_error** error)
+shp_mixed_echo	X:shp_mixed_echo	int32_t shp_mixed_echo(const shp_mixed* value, shp_mixed* result, shp_error** error)
+shp_point_move	X:shp_point_move	int32_t shp_point_move(const shp_point* from, int32_t x, int32_t y, shp_point* result, shp_error** error)
+shp_points_centre	X:shp_points_centre	int32_t shp_points_centre(const shp_point* points, size_t points_count, shp_point* result, shp_error** error)
+shp_summary_total	X:shp_summary_total	int32_t shp_summary_total(const shp_summary* summary, int64_t* result, shp_error** error)

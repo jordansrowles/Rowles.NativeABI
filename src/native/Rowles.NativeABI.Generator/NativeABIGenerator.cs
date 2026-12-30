@@ -26,11 +26,15 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             .Where(pair => Path.GetFileName(pair.Left.Path) == "native-abi.lock" ||
                 pair.Right.GetOptions(pair.Left).TryGetValue("build_metadata.AdditionalFiles.NativeABIContract", out var selected) && selected == "true")
             .Select((pair, ct) => pair.Left.GetText(ct)?.ToString() ?? "").Collect();
-        var outputs = context.CompilationProvider.Combine(locked).Combine(context.AnalyzerConfigOptionsProvider).Select((pair, token) =>
+        var documentation = context.AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider)
+            .Select((pair, ct) => (File: pair.Left, Assembly: pair.Right.GetOptions(pair.Left).TryGetValue("build_metadata.AdditionalFiles.NativeABIDocumentation", out var assembly) ? assembly : ""))
+            .Where(item => item.Assembly.Length != 0).Collect();
+        var outputs = context.CompilationProvider.Combine(locked).Combine(context.AnalyzerConfigOptionsProvider).Combine(documentation).Select((input, token) =>
         {
             token.ThrowIfCancellationRequested();
+            var pair = input.Left;
             var result = new GeneratorOutput();
-            try { Run(result, pair.Left.Left, pair.Left.Right, pair.Right.GlobalOptions); }
+            try { Run(result, pair.Left.Left, pair.Left.Right, pair.Right.GlobalOptions, new LibraryDocumentation(input.Right)); }
             catch (InvalidDataException error)
             {
                 result.ReportDiagnostic(Diagnostic.Create(Unsupported, null, "native-abi.lock", error.Message));
@@ -52,7 +56,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         });
     }
 
-    private static void Run(GeneratorOutput context, Compilation compilation, ImmutableArray<string> lockTexts, AnalyzerConfigOptions options)
+    private static void Run(GeneratorOutput context, Compilation compilation, ImmutableArray<string> lockTexts, AnalyzerConfigOptions options, LibraryDocumentation documentation)
     {
         if (lockTexts.Length > 1)
         {
@@ -86,6 +90,10 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         var handles = new Dictionary<ITypeSymbol, string>(SymbolEqualityComparer.Default);
         var structs = new Dictionary<ITypeSymbol, (string, bool)>(SymbolEqualityComparer.Default);
         var projected = new List<(INamedTypeSymbol Type, string Name, ImmutableHashSet<string> Members)>();
+        // From inside a library, a whole-assembly projection also sees the types and functions that only exist for C.
+        bool Marked(ISymbol symbol, params string[] names) => symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass?.ContainingAssembly, compilation.Assembly)
+            && names.Any(name => a.AttributeClass.ToDisplayString() == "Rowles.NativeABI.Attributes." + name));
+        bool IsAdapter(ISymbol member) => Marked(member, "NativeExportAttribute");
         // Named types come first, so the whole-assembly form only adds the rest and lifts any member filter.
         var whole = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute");
         var undecided = compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Rowles.NativeABI.Attributes.NativeProjectAssemblyAttribute" && a.NamedArguments.Any(x => x.Key == "SkipUndecided" && x.Value.Value is true));
@@ -120,7 +128,10 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
                     if (frozen && !selection.Includes(type)) continue;
                     var space = type.ContainingNamespace.ToDisplayString();
                     if (hidden.Any(x => space == x || space.StartsWith(x + ".", StringComparison.Ordinal))) continue;
-                    if (type.IsValueType && !type.IsReadOnly || type.TypeKind == TypeKind.Enum || type.TypeKind == TypeKind.Delegate || type.IsGenericType || type.IsRefLikeType || type.IsStatic && type.GetMembers().Length == 0) continue;
+                    if (type.IsValueType && !type.IsReadOnly || type.TypeKind == TypeKind.Enum || type.TypeKind == TypeKind.Delegate || type.IsGenericType || type.IsRefLikeType) continue;
+                    if (Marked(type, "NativeHandleAttribute", "NativeStructAttribute")) continue;
+                    // A reference assembly has no internal members, so they must not decide whether the type uses up a name.
+                    if (type.IsStatic && !type.GetMembers().Any(m => m.DeclaredAccessibility == Accessibility.Public && !IsAdapter(m))) continue;
                     if (typeof(Attribute).Name == type.BaseType?.Name || IsObsolete(type) || !CanBeArgument(type)) continue;
                     var name = library + "_" + TypeMapper.Snake(TypeMapper.Plain(type, strip));
                     if (frozen) name = selection.Handle(type) ?? name;
@@ -158,11 +169,11 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             }
         }
 
-        var mapper = new TypeMapper(library, handles, structs) { RequireOwnership = !undecided, Strip = strip };
+        var mapper = new TypeMapper(library, handles, structs) { RequireOwnership = !undecided, Strip = strip, Documentation = documentation };
         if (frozen)
             foreach (var entry in approved.Values.Where(e => e.Kind == "enum"))
                 mapper.PinnedEnums[entry.Identity] = entry.Symbol;
-        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Where(a => !a.Name.StartsWith("System", StringComparison.Ordinal) && !a.Name.StartsWith("Microsoft", StringComparison.Ordinal)).Concat(new[] { compilation.Assembly }))
+        foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols.Where(a => !TypeMapper.IsFramework(a)).Concat(new[] { compilation.Assembly }))
             foreach (var type in AllTypes(assembly.GlobalNamespace, publicOnly: false).Where(TypeMapper.Disposes))
             {
                 for (var t = type.BaseType; t != null; t = t.BaseType) mapper.DisposableBases.Add(t.OriginalDefinition);
@@ -238,7 +249,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
         {
             string Selection(ISymbol member) => member is IMethodSymbol { MethodKind: MethodKind.Constructor } ? "new" : member.Name;
             if (frozen && !selection.Projects(type)) continue;
-            var available = Members(type, handles).Where(m => Accessors(m).Any()).ToList();
+            var available = Members(type, handles).Where(m => Accessors(m).Any() && !IsAdapter(m)).ToList();
             if (only != null)
                 foreach (var missing in only.Except(available.Select(Selection)).OrderBy(v => v, StringComparer.Ordinal))
                     context.ReportDiagnostic(Diagnostic.Create(Unsupported, null, missing, "no public member selected"));
@@ -438,7 +449,7 @@ public sealed class NativeABIGenerator : IIncrementalGenerator
             if (t.IsStatic && t.TypeKind != TypeKind.Class) yield break;
             // A projected base type already exports its own members; the derived handle is accepted there.
             if (!SymbolEqualityComparer.Default.Equals(t, type) && handles.ContainsKey(t)) yield break;
-            if (t.ContainingNamespace.ToDisplayString().StartsWith("System", StringComparison.Ordinal)) yield break;
+            if (TypeMapper.IsFramework(t.ContainingAssembly)) yield break;
             foreach (var m in t.GetMembers())
             {
                 if (m.DeclaredAccessibility != Accessibility.Public || IsObsolete(m) || IsStaticVirtual(m)) continue;

@@ -15,7 +15,7 @@ internal static class ExportWriter
     internal static string Project(TypeMapper mapper, INamedTypeSymbol type, string prefix, ISymbol member, IMethodSymbol accessor, string symbol, string identity, List<Export> exports)
     {
         var declaring = TypeMapper.Cs(accessor.ContainingType);
-        var target = accessor.IsStatic ? declaring : "((" + declaring + ")self_)";
+        var target = accessor.IsStatic ? declaring : "((" + declaring + ")receiver_)";
         var self = accessor.IsStatic || accessor.MethodKind == MethodKind.Constructor ? null : type;
         if (accessor.IsGenericMethod) return "generic";
         if (member is IPropertySymbol p)
@@ -42,7 +42,7 @@ internal static class ExportWriter
             if (reason != null) return reason;
             s.Parameters[0].Name = "self";
             native.AddRange(s.Parameters);
-            before.Append("        var self_ = global::Rowles.NativeABI.Runtime.NativeHandles.Get<" + TypeMapper.Cs(self) + ">(self, \"self\");\n");
+            before.Append("        var receiver_ = global::Rowles.NativeABI.Runtime.NativeHandles.Get<" + TypeMapper.Cs(self) + ">(self, \"self\");\n");
         }
         var prepare = new StringBuilder();
         var after = new StringBuilder();
@@ -116,15 +116,15 @@ internal static class ExportWriter
         // process when the first call into the library lands in a frame with a stack cookie.
         var cs = "    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = \"" + symbol + "\", CallConvs = [typeof(global::System.Runtime.CompilerServices.CallConvCdecl)])]\n"
             + "    public static int " + symbol + "(" + csParameters + (native.Count > 0 ? ", " : "") + "nint* error)\n    {\n"
-            + "        if (error != null) *error = 0;\n        try { if (global::Rowles.NativeABI.Runtime.NativeProcess.Forked) return 14; } catch (global::System.Exception) { return 99; }\n        " + (holds ? "int mark = global::Rowles.NativeABI.Runtime.NativeHandles.Mark();\n        " : "") + "try { body_" + symbol + "(" + forward + "); return 0; }\n"
-            + "        catch (global::System.Exception exception) { return global::Rowles.NativeABI.Runtime.NativeErrors.Capture(exception, error); }\n" + (holds ? "        finally { global::Rowles.NativeABI.Runtime.NativeHandles.Unpin(mark); }\n" : "") + "    }\n"
+            + "        if (error != null) *error = 0;\n        try { if (global::Rowles.NativeABI.Runtime.NativeProcess.Forked) return 14; } catch (global::System.Exception) { return 99; }\n        " + (holds ? "int mark_ = global::Rowles.NativeABI.Runtime.NativeHandles.Mark();\n        " : "") + "try { body_" + symbol + "(" + forward + "); return 0; }\n"
+            + "        catch (global::System.Exception exception_) { return global::Rowles.NativeABI.Runtime.NativeErrors.Capture(exception_, error); }\n" + (holds ? "        finally { global::Rowles.NativeABI.Runtime.NativeHandles.Unpin(mark_); }\n" : "") + "    }\n"
             + "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
             + "    private static void body_" + symbol + "(" + csParameters + ")\n    {\n"
             + first + (r.Check.Length > 0 ? "        " + r.Check + "\n" : "") + before + work + "    }\n";
         var signature = "int32_t " + symbol + "(" + string.Concat(native.Select(n => (n.CType.Contains("$") ? n.CType.Replace("$", n.Name) : n.CType + " " + n.Name) + ", ")) + mapper.Prefix + "error** error)";
         exports.Add(new Export { Symbol = symbol, Identity = identity, CSignature = signature + (detail.Length == 0 ? "" : " | " + detail),
             Target = ManifestBuilder.Target(method), Kind = origin == "written" ? ManifestBuilder.Kind(method) : "projection",
-            Dependencies = mapper.Dependencies.ToArray(), CsCode = cs, Origin = origin, Header = HeaderWriter.Summary(documented ?? method)
+            Dependencies = mapper.Dependencies.ToArray(), CsCode = cs, Origin = origin, Header = HeaderWriter.Summary(documented ?? method, mapper.Documentation)
             + (detail.Length == 0 ? "" : "/* " + detail.Replace("*/", "* /") + " */\n") + (mapper.Prefix + "api ").ToUpperInvariant() + signature + ";\n" });
         return null;
     }

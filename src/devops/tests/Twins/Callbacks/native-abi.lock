@@ -1,0 +1,50 @@
+cbk_pace	T:Parks.Callbacks.Pace	enum int32_t SLOW=0 FAST=3
+cbk_status	T:Rowles.NativeABI.Runtime.NativeStatus	enum int32_t OK=0 INVALID_ARGUMENT=1 INVALID_HANDLE=2 NOT_FOUND=3 IO=4 CORRUPT=5 CANCELLED=8 CLOSED=9 TIMEOUT=10 UNSUPPORTED=11 INVALID_STATE=12 OUT_OF_MEMORY=13 FORKED=14 INTERNAL=99
+cbk_buffer	S:cbk_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+cbk_guid	S:cbk_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
+cbk_str	S:cbk_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+cbk_abi_version	X:cbk_abi_version	int32_t cbk_abi_version(int32_t* major, int32_t* minor, int32_t* patch, cbk_error** error)
+cbk_buffer_free	X:cbk_buffer_free	int32_t cbk_buffer_free(const cbk_buffer* buffer, cbk_error** error)
+cbk_cancel_new	X:cbk_cancel_new	int32_t cbk_cancel_new(cbk_cancel** result, cbk_error** error) | owned, required result
+cbk_cancel_trigger	X:cbk_cancel_trigger	int32_t cbk_cancel_trigger(cbk_cancel* cancel, cbk_error** error) | cancel=required
+cbk_error_detail	X:cbk_error_detail	int32_t cbk_error_detail(cbk_error* failure, cbk_buffer* result, cbk_error** error) | failure=required, required result
+cbk_error_message	X:cbk_error_message	int32_t cbk_error_message(cbk_error* failure, cbk_buffer* result, cbk_error** error) | failure=required, required result
+cbk_error_status	X:cbk_error_status	int32_t cbk_error_status(cbk_error* failure, cbk_status* result, cbk_error** error) | failure=required
+cbk_free	X:cbk_free	int32_t cbk_free(void* handle, cbk_error** error)
+cbk_list_copy_bool	X:cbk_list_copy_bool	int32_t cbk_list_copy_bool(cbk_list* list, uint8_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_byte	X:cbk_list_copy_byte	int32_t cbk_list_copy_byte(cbk_list* list, uint8_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_char	X:cbk_list_copy_char	int32_t cbk_list_copy_char(cbk_list* list, uint16_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_double	X:cbk_list_copy_double	int32_t cbk_list_copy_double(cbk_list* list, double* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_float	X:cbk_list_copy_float	int32_t cbk_list_copy_float(cbk_list* list, float* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_int	X:cbk_list_copy_int	int32_t cbk_list_copy_int(cbk_list* list, int32_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_long	X:cbk_list_copy_long	int32_t cbk_list_copy_long(cbk_list* list, int64_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_nuint	X:cbk_list_copy_nuint	int32_t cbk_list_copy_nuint(cbk_list* list, size_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_sbyte	X:cbk_list_copy_sbyte	int32_t cbk_list_copy_sbyte(cbk_list* list, int8_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_short	X:cbk_list_copy_short	int32_t cbk_list_copy_short(cbk_list* list, int16_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_uint	X:cbk_list_copy_uint	int32_t cbk_list_copy_uint(cbk_list* list, uint32_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_ulong	X:cbk_list_copy_ulong	int32_t cbk_list_copy_ulong(cbk_list* list, uint64_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_copy_ushort	X:cbk_list_copy_ushort	int32_t cbk_list_copy_ushort(cbk_list* list, uint16_t* destination, size_t destination_count, size_t* written, cbk_error** error) | list=required, written=Out
+cbk_list_count	X:cbk_list_count	int32_t cbk_list_count(cbk_list* list, int32_t* result, cbk_error** error) | list=required
+cbk_list_get_bool	X:cbk_list_get_bool	int32_t cbk_list_get_bool(cbk_list* list, int32_t index, bool* result, cbk_error** error) | list=required
+cbk_list_get_byte	X:cbk_list_get_byte	int32_t cbk_list_get_byte(cbk_list* list, int32_t index, uint8_t* result, cbk_error** error) | list=required
+cbk_list_get_char	X:cbk_list_get_char	int32_t cbk_list_get_char(cbk_list* list, int32_t index, uint16_t* result, cbk_error** error) | list=required
+cbk_list_get_double	X:cbk_list_get_double	int32_t cbk_list_get_double(cbk_list* list, int32_t index, double* result, cbk_error** error) | list=required
+cbk_list_get_float	X:cbk_list_get_float	int32_t cbk_list_get_float(cbk_list* list, int32_t index, float* result, cbk_error** error) | list=required
+cbk_list_get_int	X:cbk_list_get_int	int32_t cbk_list_get_int(cbk_list* list, int32_t index, int32_t* result, cbk_error** error) | list=required
+cbk_list_get_long	X:cbk_list_get_long	int32_t cbk_list_get_long(cbk_list* list, int32_t index, int64_t* result, cbk_error** error) | list=required
+cbk_list_get_nuint	X:cbk_list_get_nuint	int32_t cbk_list_get_nuint(cbk_list* list, int32_t index, size_t* result, cbk_error** error) | list=required
+cbk_list_get_object	X:cbk_list_get_object	int32_t cbk_list_get_object(cbk_list* list, int32_t index, cbk_object** result, cbk_error** error) | borrowed, list=required, nullable result
+cbk_list_get_sbyte	X:cbk_list_get_sbyte	int32_t cbk_list_get_sbyte(cbk_list* list, int32_t index, int8_t* result, cbk_error** error) | list=required
+cbk_list_get_short	X:cbk_list_get_short	int32_t cbk_list_get_short(cbk_list* list, int32_t index, int16_t* result, cbk_error** error) | list=required
+cbk_list_get_string	X:cbk_list_get_string	int32_t cbk_list_get_string(cbk_list* list, int32_t index, cbk_buffer* result, cbk_error** error) | list=required, nullable result
+cbk_list_get_uint	X:cbk_list_get_uint	int32_t cbk_list_get_uint(cbk_list* list, int32_t index, uint32_t* result, cbk_error** error) | list=required
+cbk_list_get_ulong	X:cbk_list_get_ulong	int32_t cbk_list_get_ulong(cbk_list* list, int32_t index, uint64_t* result, cbk_error** error) | list=required
+cbk_list_get_ushort	X:cbk_list_get_ushort	int32_t cbk_list_get_ushort(cbk_list* list, int32_t index, uint16_t* result, cbk_error** error) | list=required
+cbk_live_handles	X:cbk_live_handles	int32_t cbk_live_handles(int32_t* result, cbk_error** error)
+cbk_walker_get_pace	global::Parks.Callbacks.Walker|M:Parks.Callbacks.Walker.get_Pace	int32_t cbk_walker_get_pace(cbk_walker* self, cbk_pace* result, cbk_error** error)
+cbk_walker_get_posts	global::Parks.Callbacks.Walker|M:Parks.Callbacks.Walker.get_Posts	int32_t cbk_walker_get_posts(cbk_walker* self, int32_t* result, cbk_error** error)
+cbk_walker_new	global::Parks.Callbacks.Walker|M:Parks.Callbacks.Walker.#ctor(System.Int32)	int32_t cbk_walker_new(int32_t posts, cbk_walker** result, cbk_error** error) | owned
+cbk_walker_rest	global::Parks.Callbacks.Walker|M:Parks.Callbacks.Walker.Rest(System.TimeSpan,System.Threading.CancellationToken)	int32_t cbk_walker_rest(cbk_walker* self, int64_t time_us, cbk_cancel* cancel, bool* result, cbk_error** error) | cancel=default
+cbk_walker_set_pace	global::Parks.Callbacks.Walker|M:Parks.Callbacks.Walker.set_Pace(Parks.Callbacks.Pace)	int32_t cbk_walker_set_pace(cbk_walker* self, cbk_pace value, cbk_error** error)
+cbk_walker_visit	X:cbk_walker_visit	int32_t cbk_walker_visit(cbk_walker* walker, int32_t from, bool (*visit)(void*, int32_t, double, cbk_pace), void* visit_context, int32_t* result, cbk_error** error) | walker=required, visit=required, visit=synchronous
+cbk_walker_walk	X:cbk_walker_walk	int32_t cbk_walker_walk(cbk_walker* walker, int32_t fail_at, void (*step)(void*, int32_t), void* step_context, int32_t* reached, cbk_error** error) | walker=required, step=required, step=synchronous, reached=Out, stored on failure too

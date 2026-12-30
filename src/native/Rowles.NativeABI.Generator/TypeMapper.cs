@@ -20,6 +20,7 @@ internal sealed class TypeMapper
     public string Strip;
     /// <summary>Every type that something disposable derives from or implements.</summary>
     public HashSet<ITypeSymbol> DisposableBases = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+    public LibraryDocumentation Documentation = LibraryDocumentation.None;
     public readonly string Prefix;
     public readonly HashSet<string> Dependencies = new HashSet<string>(StringComparer.Ordinal);
     public readonly Dictionary<string, string> PinnedEnums = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -98,14 +99,22 @@ internal sealed class TypeMapper
         return rest.Length > 0 && char.IsLetter(rest[0]) ? rest : name;
     }
 
+    /// <summary>
+    /// Whether .NET itself has this assembly. The name alone does not show that: anyone can call a library System.Something,
+    /// and it is checked like any other library.
+    /// </summary>
+    public static bool IsFramework(IAssemblySymbol assembly) => assembly != null
+        && (assembly.Name is "System" or "mscorlib" or "netstandard" || assembly.Name.StartsWith("System.", StringComparison.Ordinal))
+        && string.Concat(assembly.Identity.PublicKeyToken.Select(b => b.ToString("x2"))) is "7cec85d7bea7798e" or "b03f5f7f11d50a3a" or "b77a5c561934e089" or "cc7b13ffcd2ddd51";
+
     public static bool Disposes(ITypeSymbol t) => t.AllInterfaces.Concat(new[] { t }).Any(i => i.Name == "IDisposable" || i.Name == "IAsyncDisposable");
 
     /// <summary>
     /// Whether freeing a handle to this type could dispose something. If not, owned and borrowed mean the same.
-    /// Types outside the scanned assemblies count as disposable unless they are sealed and plainly are not.
+    /// The assemblies of .NET are not scanned, so their types count as disposable unless they are sealed and plainly are not.
     /// </summary>
     public bool CanDispose(ITypeSymbol t) => Disposes(t)
-        || t is INamedTypeSymbol { IsSealed: false, IsValueType: false } && (t.ContainingNamespace.ToDisplayString().StartsWith("System", StringComparison.Ordinal) || DisposableBases.Contains(t.OriginalDefinition));
+        || t is INamedTypeSymbol { IsSealed: false, IsValueType: false } && (IsFramework(t.ContainingAssembly) || DisposableBases.Contains(t.OriginalDefinition));
 
     private string ToManaged(ITypeSymbol t, string expression)
     {

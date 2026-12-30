@@ -1,0 +1,59 @@
+col_season	T:Parks.Collections.Season	enum int32_t SPRING=0 SUMMER=1 AUTUMN=2 WINTER=3
+col_status	T:Rowles.NativeABI.Runtime.NativeStatus	enum int32_t OK=0 INVALID_ARGUMENT=1 INVALID_HANDLE=2 NOT_FOUND=3 IO=4 CORRUPT=5 CANCELLED=8 CLOSED=9 TIMEOUT=10 UNSUPPORTED=11 INVALID_STATE=12 OUT_OF_MEMORY=13 FORKED=14 INTERNAL=99
+col_buffer	S:col_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+col_guid	S:col_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
+col_str	S:col_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+col_abi_version	X:col_abi_version	int32_t col_abi_version(int32_t* major, int32_t* minor, int32_t* patch, col_error** error)
+col_buffer_free	X:col_buffer_free	int32_t col_buffer_free(const col_buffer* buffer, col_error** error)
+col_cancel_new	X:col_cancel_new	int32_t col_cancel_new(col_cancel** result, col_error** error) | owned, required result
+col_cancel_trigger	X:col_cancel_trigger	int32_t col_cancel_trigger(col_cancel* cancel, col_error** error) | cancel=required
+col_error_detail	X:col_error_detail	int32_t col_error_detail(col_error* failure, col_buffer* result, col_error** error) | failure=required, required result
+col_error_message	X:col_error_message	int32_t col_error_message(col_error* failure, col_buffer* result, col_error** error) | failure=required, required result
+col_error_status	X:col_error_status	int32_t col_error_status(col_error* failure, col_status* result, col_error** error) | failure=required
+col_free	X:col_free	int32_t col_free(void* handle, col_error** error)
+col_list_copy_bool	X:col_list_copy_bool	int32_t col_list_copy_bool(col_list* list, uint8_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_byte	X:col_list_copy_byte	int32_t col_list_copy_byte(col_list* list, uint8_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_char	X:col_list_copy_char	int32_t col_list_copy_char(col_list* list, uint16_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_double	X:col_list_copy_double	int32_t col_list_copy_double(col_list* list, double* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_float	X:col_list_copy_float	int32_t col_list_copy_float(col_list* list, float* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_int	X:col_list_copy_int	int32_t col_list_copy_int(col_list* list, int32_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_long	X:col_list_copy_long	int32_t col_list_copy_long(col_list* list, int64_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_nuint	X:col_list_copy_nuint	int32_t col_list_copy_nuint(col_list* list, size_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_sbyte	X:col_list_copy_sbyte	int32_t col_list_copy_sbyte(col_list* list, int8_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_short	X:col_list_copy_short	int32_t col_list_copy_short(col_list* list, int16_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_uint	X:col_list_copy_uint	int32_t col_list_copy_uint(col_list* list, uint32_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_ulong	X:col_list_copy_ulong	int32_t col_list_copy_ulong(col_list* list, uint64_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_copy_ushort	X:col_list_copy_ushort	int32_t col_list_copy_ushort(col_list* list, uint16_t* destination, size_t destination_count, size_t* written, col_error** error) | list=required, written=Out
+col_list_count	X:col_list_count	int32_t col_list_count(col_list* list, int32_t* result, col_error** error) | list=required
+col_list_get_bool	X:col_list_get_bool	int32_t col_list_get_bool(col_list* list, int32_t index, bool* result, col_error** error) | list=required
+col_list_get_byte	X:col_list_get_byte	int32_t col_list_get_byte(col_list* list, int32_t index, uint8_t* result, col_error** error) | list=required
+col_list_get_char	X:col_list_get_char	int32_t col_list_get_char(col_list* list, int32_t index, uint16_t* result, col_error** error) | list=required
+col_list_get_double	X:col_list_get_double	int32_t col_list_get_double(col_list* list, int32_t index, double* result, col_error** error) | list=required
+col_list_get_float	X:col_list_get_float	int32_t col_list_get_float(col_list* list, int32_t index, float* result, col_error** error) | list=required
+col_list_get_int	X:col_list_get_int	int32_t col_list_get_int(col_list* list, int32_t index, int32_t* result, col_error** error) | list=required
+col_list_get_long	X:col_list_get_long	int32_t col_list_get_long(col_list* list, int32_t index, int64_t* result, col_error** error) | list=required
+col_list_get_nuint	X:col_list_get_nuint	int32_t col_list_get_nuint(col_list* list, int32_t index, size_t* result, col_error** error) | list=required
+col_list_get_object	X:col_list_get_object	int32_t col_list_get_object(col_list* list, int32_t index, col_object** result, col_error** error) | borrowed, list=required, nullable result
+col_list_get_sbyte	X:col_list_get_sbyte	int32_t col_list_get_sbyte(col_list* list, int32_t index, int8_t* result, col_error** error) | list=required
+col_list_get_short	X:col_list_get_short	int32_t col_list_get_short(col_list* list, int32_t index, int16_t* result, col_error** error) | list=required
+col_list_get_string	X:col_list_get_string	int32_t col_list_get_string(col_list* list, int32_t index, col_buffer* result, col_error** error) | list=required, nullable result
+col_list_get_uint	X:col_list_get_uint	int32_t col_list_get_uint(col_list* list, int32_t index, uint32_t* result, col_error** error) | list=required
+col_list_get_ulong	X:col_list_get_ulong	int32_t col_list_get_ulong(col_list* list, int32_t index, uint64_t* result, col_error** error) | list=required
+col_list_get_ushort	X:col_list_get_ushort	int32_t col_list_get_ushort(col_list* list, int32_t index, uint16_t* result, col_error** error) | list=required
+col_lists_fill	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Fill(System.Span{System.Int32})	int32_t col_lists_fill(col_lists* self, int32_t* destination, size_t destination_count, col_error** error)
+col_lists_flags	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Flags(System.Int32)	int32_t col_lists_flags(col_lists* self, int32_t count, col_list** result, col_error** error) | required result, result list of bool
+col_lists_halves	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Halves(System.Collections.Generic.IReadOnlyList{System.Int32})	int32_t col_lists_halves(col_lists* self, const int32_t* numbers, size_t numbers_count, col_list** result, col_error** error) | numbers=required, required result, result list of double
+col_lists_letters	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Letters(System.String)	int32_t col_lists_letters(col_lists* self, const char* text, size_t text_len, col_list** result, col_error** error) | text=required, required result, result list of uint16_t
+col_lists_maybe	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Maybe(System.Int32[])	int32_t col_lists_maybe(col_lists* self, const int32_t* numbers, size_t numbers_count, col_list** result, col_error** error) | numbers=optional, nullable result, result list of int32_t
+col_lists_new	global::Parks.Collections.Lists|M:Parks.Collections.Lists.#ctor	int32_t col_lists_new(col_lists** result, col_error** error) | owned
+col_lists_next	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Next(Parks.Collections.Season[])	int32_t col_lists_next(col_lists* self, const col_season* seasons, size_t seasons_count, col_list** result, col_error** error) | seasons=required, required result, result list of col_season
+col_lists_remember	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Remember(System.Collections.Generic.List{System.Int64})	int32_t col_lists_remember(col_lists* self, const int64_t* numbers, size_t numbers_count, int32_t* result, col_error** error) | numbers=required
+col_lists_sorted	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Sorted(System.Int32[])	int32_t col_lists_sorted(col_lists* self, const int32_t* numbers, size_t numbers_count, col_list** result, col_error** error) | numbers=required, required result, result list of int32_t
+col_lists_sum	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Sum(System.ReadOnlySpan{System.Int32})	int32_t col_lists_sum(col_lists* self, const int32_t* numbers, size_t numbers_count, int32_t* result, col_error** error)
+col_lists_tallest	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Tallest(System.Collections.Generic.IEnumerable{Parks.Collections.Tree},System.Int32)	int32_t col_lists_tallest(col_lists* self, col_tree* const* trees, size_t trees_count, int32_t count, col_list** result, col_error** error) | trees=required, required result
+col_lists_unique	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Unique(System.Collections.Generic.HashSet{System.String})	int32_t col_lists_unique(col_lists* self, const col_str* names, size_t names_count, col_list** result, col_error** error) | names=required, required result
+col_lists_upper	global::Parks.Collections.Lists|M:Parks.Collections.Lists.Upper(System.Collections.Generic.IEnumerable{System.String})	int32_t col_lists_upper(col_lists* self, const col_str* names, size_t names_count, col_list** result, col_error** error) | names=required, required result
+col_live_handles	X:col_live_handles	int32_t col_live_handles(int32_t* result, col_error** error)
+col_tree_get_height	global::Parks.Collections.Tree|M:Parks.Collections.Tree.get_Height	int32_t col_tree_get_height(col_tree* self, double* result, col_error** error)
+col_tree_get_name	global::Parks.Collections.Tree|M:Parks.Collections.Tree.get_Name	int32_t col_tree_get_name(col_tree* self, col_buffer* result, col_error** error) | required result
+col_tree_new	global::Parks.Collections.Tree|M:Parks.Collections.Tree.#ctor(System.String,System.Double)	int32_t col_tree_new(const char* name, size_t name_len, double height, col_tree** result, col_error** error) | owned, name=required

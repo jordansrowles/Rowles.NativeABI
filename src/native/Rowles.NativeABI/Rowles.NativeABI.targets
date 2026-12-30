@@ -12,10 +12,19 @@
     <CompilerVisibleProperty Include="Version" />
     <CompilerVisibleProperty Include="NativeABIExpectedLibraryVersion" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="NativeABIContract" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="NativeABIDocumentation" />
     <Compile Include="$(MSBuildThisFileDirectory)Runtime/*.cs" LinkBase="NativeABI" />
     <AdditionalFiles Include="$(NativeABIContractPath)" NativeABIContract="true" Condition="Exists('$(NativeABIContractPath)')" />
     <LinkerArg Include="-Wl,-z,nodelete" Condition="$(RuntimeIdentifier.StartsWith('linux'))" />
   </ItemGroup>
+  <!-- The compiler does not read the comments of a referenced library. The header needs them when the library is wrapped from outside. -->
+  <Target Name="NativeABIFindDocumentation" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <_NativeABILibrary Include="@(ReferencePath)" Condition="'%(ReferencePath.FrameworkReferenceName)' == ''" />
+      <_NativeABIDocumentation Include="@(_NativeABILibrary->'%(RootDir)%(Directory)%(Filename).xml')" />
+      <AdditionalFiles Include="@(_NativeABIDocumentation)" Condition="Exists('%(FullPath)')" NativeABIDocumentation="%(Filename)" />
+    </ItemGroup>
+  </Target>
   <Target Name="NativeABIValidateSelection" BeforeTargets="CoreCompile" Condition="'$(NativeABIMode)' == 'Frozen'">
     <Error Condition="!Exists('$(NativeABIContractPath)')" Text="Frozen mode needs the selected NativeABIContractPath." />
   </Target>

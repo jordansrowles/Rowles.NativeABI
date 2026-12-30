@@ -1,0 +1,43 @@
+namespace Rowles.NativeABI.Tests.Styles;
+
+/// <summary>A library must get the same C API whether the attributes are inside it or in a separate project.</summary>
+public sealed class StyleTests
+{
+    public static TheoryData<string> Sets => TwinSets.All;
+
+    [Theory]
+    [MemberData(nameof(Sets))]
+    public void EverySetHasTheSameApiInBothStyles(string set)
+    {
+        string library = TwinSets.Read(set, "Source"), contract = TwinSets.Read(set, "Contract");
+        var inside = TwoStyles.Inside(library, contract);
+        Assert.Empty(inside.Errors);
+        Assert.Contains(inside.Report.Split('\n'), line => line.StartsWith("projected ", StringComparison.Ordinal) && !line.StartsWith("projected 0 ", StringComparison.Ordinal));
+        inside.AssertSame(TwoStyles.Outside(library, contract, reference: true));
+        inside.AssertSame(TwoStyles.Outside(library, contract, reference: false));
+        // The projects are built against this file.
+        Assert.Equal(TwinSets.Lock(set), inside.Lock);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void RandomApisAreTheSameInBothStyles(int batch)
+    {
+        const int size = 40;
+        int generated = 0;
+        Parallel.For(batch * size, (batch + 1) * size, seed =>
+        {
+            var (library, contract) = RandomApi.Create(seed);
+            var inside = TwoStyles.Inside(library, contract);
+            Assert.DoesNotContain(inside.Errors, error => error.StartsWith("CS", StringComparison.Ordinal));
+            inside.AssertSame(TwoStyles.Outside(library, contract, reference: seed % 2 == 0), "Seed " + seed);
+            if (inside.Errors.Length == 0) Interlocked.Increment(ref generated);
+        });
+        // Otherwise this would mostly compare empty results.
+        Assert.InRange(generated, size / 2, size);
+    }
+}

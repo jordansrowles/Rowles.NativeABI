@@ -1,0 +1,45 @@
+err_failure	T:Parks.Errors.Failure	enum int32_t ARGUMENT=0 NULL=1 RANGE=2 OVERFLOW=3 FORMAT=4 INDEX=5 MISSING=6 NO_FOLDER=7 NO_KEY=8 DATA=9 IO=10 ACCESS=11 STATE=12 CLOSED=13 UNSUPPORTED=14 TIMEOUT=15 CANCELLED=16 MEMORY=17 UNKNOWN=18 PARK=19 SHUT=20 GONE=21
+err_status	T:Rowles.NativeABI.Runtime.NativeStatus	enum int32_t OK=0 INVALID_ARGUMENT=1 INVALID_HANDLE=2 NOT_FOUND=3 IO=4 CORRUPT=5 CANCELLED=8 CLOSED=9 TIMEOUT=10 UNSUPPORTED=11 INVALID_STATE=12 OUT_OF_MEMORY=13 FORKED=14 INTERNAL=99 PARK=100 SHUT=101
+err_buffer	S:err_buffer	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+err_guid	S:err_guid	struct fixed size=16 align=1 octet0:uint8_t@0 octet1:uint8_t@1 octet2:uint8_t@2 octet3:uint8_t@3 octet4:uint8_t@4 octet5:uint8_t@5 octet6:uint8_t@6 octet7:uint8_t@7 octet8:uint8_t@8 octet9:uint8_t@9 octet10:uint8_t@10 octet11:uint8_t@11 octet12:uint8_t@12 octet13:uint8_t@13 octet14:uint8_t@14 octet15:uint8_t@15
+err_str	S:err_str	struct fixed size=16 align=8 data:const~char*@0 len:size_t@8
+err_abi_version	X:err_abi_version	int32_t err_abi_version(int32_t* major, int32_t* minor, int32_t* patch, err_error** error)
+err_buffer_free	X:err_buffer_free	int32_t err_buffer_free(const err_buffer* buffer, err_error** error)
+err_cancel_new	X:err_cancel_new	int32_t err_cancel_new(err_cancel** result, err_error** error) | owned, required result
+err_cancel_trigger	X:err_cancel_trigger	int32_t err_cancel_trigger(err_cancel* cancel, err_error** error) | cancel=required
+err_error_detail	X:err_error_detail	int32_t err_error_detail(err_error* failure, err_buffer* result, err_error** error) | failure=required, required result
+err_error_message	X:err_error_message	int32_t err_error_message(err_error* failure, err_buffer* result, err_error** error) | failure=required, required result
+err_error_status	X:err_error_status	int32_t err_error_status(err_error* failure, err_status* result, err_error** error) | failure=required | catch global::Parks.Errors.ParkException=100 | catch global::Parks.Errors.ShutException=101
+err_fail	global::Parks.Errors.Failures|M:Parks.Errors.Failures.Fail(Parks.Errors.Failure,System.String)	int32_t err_fail(err_failure failure, const char* message, size_t message_len, err_error** error) | message=required
+err_free	X:err_free	int32_t err_free(void* handle, err_error** error)
+err_list_copy_bool	X:err_list_copy_bool	int32_t err_list_copy_bool(err_list* list, uint8_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_byte	X:err_list_copy_byte	int32_t err_list_copy_byte(err_list* list, uint8_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_char	X:err_list_copy_char	int32_t err_list_copy_char(err_list* list, uint16_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_double	X:err_list_copy_double	int32_t err_list_copy_double(err_list* list, double* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_float	X:err_list_copy_float	int32_t err_list_copy_float(err_list* list, float* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_int	X:err_list_copy_int	int32_t err_list_copy_int(err_list* list, int32_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_long	X:err_list_copy_long	int32_t err_list_copy_long(err_list* list, int64_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_nuint	X:err_list_copy_nuint	int32_t err_list_copy_nuint(err_list* list, size_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_sbyte	X:err_list_copy_sbyte	int32_t err_list_copy_sbyte(err_list* list, int8_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_short	X:err_list_copy_short	int32_t err_list_copy_short(err_list* list, int16_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_uint	X:err_list_copy_uint	int32_t err_list_copy_uint(err_list* list, uint32_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_ulong	X:err_list_copy_ulong	int32_t err_list_copy_ulong(err_list* list, uint64_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_copy_ushort	X:err_list_copy_ushort	int32_t err_list_copy_ushort(err_list* list, uint16_t* destination, size_t destination_count, size_t* written, err_error** error) | list=required, written=Out
+err_list_count	X:err_list_count	int32_t err_list_count(err_list* list, int32_t* result, err_error** error) | list=required
+err_list_get_bool	X:err_list_get_bool	int32_t err_list_get_bool(err_list* list, int32_t index, bool* result, err_error** error) | list=required
+err_list_get_byte	X:err_list_get_byte	int32_t err_list_get_byte(err_list* list, int32_t index, uint8_t* result, err_error** error) | list=required
+err_list_get_char	X:err_list_get_char	int32_t err_list_get_char(err_list* list, int32_t index, uint16_t* result, err_error** error) | list=required
+err_list_get_double	X:err_list_get_double	int32_t err_list_get_double(err_list* list, int32_t index, double* result, err_error** error) | list=required
+err_list_get_float	X:err_list_get_float	int32_t err_list_get_float(err_list* list, int32_t index, float* result, err_error** error) | list=required
+err_list_get_int	X:err_list_get_int	int32_t err_list_get_int(err_list* list, int32_t index, int32_t* result, err_error** error) | list=required
+err_list_get_long	X:err_list_get_long	int32_t err_list_get_long(err_list* list, int32_t index, int64_t* result, err_error** error) | list=required
+err_list_get_nuint	X:err_list_get_nuint	int32_t err_list_get_nuint(err_list* list, int32_t index, size_t* result, err_error** error) | list=required
+err_list_get_object	X:err_list_get_object	int32_t err_list_get_object(err_list* list, int32_t index, err_object** result, err_error** error) | borrowed, list=required, nullable result
+err_list_get_sbyte	X:err_list_get_sbyte	int32_t err_list_get_sbyte(err_list* list, int32_t index, int8_t* result, err_error** error) | list=required
+err_list_get_short	X:err_list_get_short	int32_t err_list_get_short(err_list* list, int32_t index, int16_t* result, err_error** error) | list=required
+err_list_get_string	X:err_list_get_string	int32_t err_list_get_string(err_list* list, int32_t index, err_buffer* result, err_error** error) | list=required, nullable result
+err_list_get_uint	X:err_list_get_uint	int32_t err_list_get_uint(err_list* list, int32_t index, uint32_t* result, err_error** error) | list=required
+err_list_get_ulong	X:err_list_get_ulong	int32_t err_list_get_ulong(err_list* list, int32_t index, uint64_t* result, err_error** error) | list=required
+err_list_get_ushort	X:err_list_get_ushort	int32_t err_list_get_ushort(err_list* list, int32_t index, uint16_t* result, err_error** error) | list=required
+err_live_handles	X:err_live_handles	int32_t err_live_handles(int32_t* result, err_error** error)
+err_root	global::Parks.Errors.Failures|M:Parks.Errors.Failures.Root(System.Int32)	int32_t err_root(int32_t value, int32_t* result, err_error** error)

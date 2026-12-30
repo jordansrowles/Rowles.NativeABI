@@ -11,9 +11,11 @@ namespace Rowles.NativeABI.Generator;
 
 internal static class HeaderWriter
 {
-    internal static string Summary(ISymbol symbol)
+    /// <param name="documentation">Holds the comments of compiled libraries, which the compiler does not load.</param>
+    internal static string Summary(ISymbol symbol, LibraryDocumentation documentation)
     {
         var xml = symbol.GetDocumentationCommentXml();
+        if (string.IsNullOrEmpty(xml)) xml = documentation.Find(symbol);
         if (string.IsNullOrEmpty(xml)) return "";
         try
         {
@@ -34,8 +36,8 @@ internal static class HeaderWriter
         var h = new StringBuilder(("/* Generated from the managed API. Do not edit. */\n#ifndef ~NATIVE_H\n#define ~NATIVE_H\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n#if UINTPTR_MAX != UINT64_MAX\n#error \"This library needs a 64-bit platform.\"\n#endif\n\n#if defined(_WIN32)\n#define ~API __declspec(dllimport)\n#else\n#define ~API\n#endif\n#ifdef __cplusplus\n#define ~ASSERT static_assert\nextern \"C\" {\n#else\n#define ~ASSERT _Static_assert\n#endif\n\n/** Pass as a string length when the text ends with a zero byte. */\n#define ~NTS SIZE_MAX\n\n").Replace("~", up + "_"));
         foreach (var name in mapper.UsedHandles) h.Append("typedef struct " + name + " " + name + ";\n");
         h.Append("\n");
-        foreach (var e in enums) h.Append(Summary(e.Type)).Append(e.Header());
-        foreach (var x in structs) h.Append(x.Header(up + "_ASSERT", Summary(x.Type)));
+        foreach (var e in enums) h.Append(Summary(e.Type, mapper.Documentation)).Append(e.Header());
+        foreach (var x in structs) h.Append(x.Header(up + "_ASSERT", Summary(x.Type, mapper.Documentation)));
         foreach (var e in exports.OrderBy(e => e.Origin == "written" ? 0 : 1).ThenBy(e => e.Symbol, StringComparer.Ordinal)) h.Append(e.Header).Append('\n');
         h.Append("#ifdef __cplusplus\n}\n#endif\n#endif\n");
         return h.ToString();

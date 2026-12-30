@@ -1,7 +1,7 @@
 # Line index
 
 A small .NET library that finds any line of a large text file, and a C program that uses it. It shows how to
-give a library of your own a C API with [Rowles.NativeABI](../../src/Rowles.NativeABI/README.md), with the
+give a library of your own a C API with [Rowles.NativeABI](../../README.md), with the
 attributes in the library's own source files.
 
 | File | What it shows |

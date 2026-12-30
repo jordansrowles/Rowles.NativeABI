@@ -20,7 +20,7 @@
     <ProjectReference Include="../Rowles.NativeABI.Generator/Rowles.NativeABI.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="../Rowles.NativeABI.Tool/Rowles.NativeABI.Tool.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="$(ArtifactsPath)/bin/Rowles.NativeABI.Generator/$(Configuration.ToLowerInvariant())/Rowles.NativeABI.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
-    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENCE" Pack="true" PackagePath="/" />
     <None Include="Attributes/*.cs;Runtime/*.cs" Pack="true" PackagePath="build/Runtime" />
     <None Include="Rowles.NativeABI.targets" Pack="true" PackagePath="build" />

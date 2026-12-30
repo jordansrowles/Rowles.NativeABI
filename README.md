@@ -6,7 +6,7 @@ You pick the types and methods you want to expose with C# attributes. A source g
 
 ## In the library itself
 
-Here's a cut-down version of the [line index example](examples/LineIndex/README.md). If you're writing the library for C callers, you can put the attributes at the top of [LineFile.cs](examples/LineIndex/LineFile.cs).
+Here's a cut-down version of the [line index example](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/examples/LineIndex/README.md). If you're writing the library for C callers, you can put the attributes at the top of [LineFile.cs](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/examples/LineIndex/LineFile.cs).
 
 ```csharp
 using Rowles.NativeABI.Attributes;
@@ -42,7 +42,7 @@ In either case, publish the project that contains the attributes.
 
 ## Calling it from C
 
-Once you have a file handle, `file.GetLine(42)` looks the same [in C](examples/LineIndex/lines.c) either way.
+Once you have a file handle, `file.GetLine(42)` looks the same [in C](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/examples/LineIndex/lines.c) either way.
 
 ```c
 lines_buffer text;
@@ -54,6 +54,6 @@ if (lines_file_get_line(file, 42, &text, NULL) == 0) {
 
 Once other people depend on that API, you can freeze it so new public methods stay out of the C API until you choose to export them.
 
-The [package guide](src/Rowles.NativeABI/README.md) walks through setup and publishing, and the [full guide](docs/guide.md) covers ownership, errors, callbacks and checking for breaking changes. If you want to hack on it, start with [how the tests work](docs/testing.md). Rowles.NativeABI is still at 0.x and targets .NET 10 and 11 on 64-bit platforms.
+The [guide](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/docs/guide.md) walks through setup and publishing, then covers ownership, errors, callbacks and checking for breaking changes. If you want to hack on it, start with [how the tests work](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/docs/testing.md). Rowles.NativeABI is still at 0.x and targets .NET 10 and 11 on 64-bit platforms.
 
-The licence is [Apache 2.0 with the LLVM exception](LICENCE), so you can ship what you build with it under any licence you like.
+The licence is [Apache 2.0 with the LLVM exception](https://github.com/jordansrowles/Rowles.NativeABI/blob/main/LICENCE), so you can ship what you build with it under any licence you like.

@@ -3,15 +3,15 @@ using Rowles.NativeABI.Tests.Infrastructure;
 
 namespace Rowles.NativeABI.Tests;
 
-/// <summary>Follows the README of the package in a new project, away from the settings of this repository.</summary>
+/// <summary>Follows the start of the guide in a new project, away from the settings of this repository.</summary>
 public sealed class PackageTests
 {
     [Fact(Explicit = true)]
-    public async Task TheReadmeWorks()
+    public async Task TheGuideWorks()
     {
         var cancel = TestContext.Current.CancellationToken;
-        string readme = (await File.ReadAllTextAsync(Path.Combine(Repository.Root, "src", "Rowles.NativeABI", "README.md"), cancel)).ReplaceLineEndings("\n");
-        string Code(string language) => Regex.Match(readme, $"```{language}\n(.*?)```", RegexOptions.Singleline).Groups[1].Value;
+        string guide = (await File.ReadAllTextAsync(Path.Combine(Repository.Root, "docs", "guide.md"), cancel)).ReplaceLineEndings("\n");
+        string Code(string language) => Regex.Match(guide, $"```{language}\n(.*?)```", RegexOptions.Singleline).Groups[1].Value;
 
         string feed = await NativeBuild.Feed();
         using var folder = new TemporaryFolder();

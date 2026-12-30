@@ -1,6 +1,6 @@
 # Testing
 
-You need the .NET 11 SDK and the .NET 10 runtime. This takes about a minute:
+You need the .NET 11 SDK and the .NET 10 runtime. This takes a minute or two:
 
 ```sh
 dotnet test -c Release
